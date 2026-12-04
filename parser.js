@@ -247,7 +247,10 @@
         if (opts.length >= 2) {
           const before = prevNonBlank(k).trim();
           // 只有问句或选项标题才算提示；「任务清单：」这种冒号结尾的不算
-          const cue = opt.expectChoices || tailQuestion || /[？?]\s*(?:\*\*|__)?$/.test(before) || isOptHead(before);
+          const strongCue = tailQuestion || /[？?]\s*(?:\*\*|__)?$/.test(before) || isOptHead(before);
+          // 「她读出任务清单：」后面紧跟的编号是剧情里的清单，不是选项
+          const narrativeList = !strongCue && /[：:]\s*(?:\*\*|__)?$/.test(before);
+          const cue = strongCue || (opt.expectChoices && !narrativeList);
           if (cue) {
             out.choices = opts;
             lines = lines.slice(0, k + 1);

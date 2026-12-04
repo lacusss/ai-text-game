@@ -9,7 +9,7 @@
   const PROVIDERS = [
     { id: 'demo', name: '演示模式（不用 Key，先看看界面）', url: '', models: ['demo'], note: '不连接任何 AI，用预先写好的内容演示界面效果。' },
     { id: 'openrouter', name: 'OpenRouter（一个 Key 用几百种模型，含免费模型）', url: 'https://openrouter.ai/api/v1', models: ['deepseek/deepseek-chat', 'google/gemini-2.5-flash', 'anthropic/claude-sonnet-4.5', 'openai/gpt-4o-mini', 'openrouter/free'], note: '在 openrouter.ai 注册后，在 Keys 页面创建 Key。模型名以 :free 结尾的是免费模型（每天有次数限制）。' },
-    { id: 'deepseek', name: 'DeepSeek', url: 'https://api.deepseek.com/v1', models: ['deepseek-chat', 'deepseek-reasoner'], note: '中文好、便宜。如果提示"连不上"，可能是该服务商不允许网页直接连接，可改用 OpenRouter 里的 DeepSeek 模型。' },
+    { id: 'deepseek', name: 'DeepSeek', url: 'https://api.deepseek.com/v1', models: ['deepseek-chat', 'deepseek-reasoner'], note: '中文好、便宜，可以从网页直接连接（已测试）。在 platform.deepseek.com 充值并创建 Key。deepseek-chat 适合玩游戏；deepseek-reasoner 会先思考，比较慢。' },
     { id: 'openai', name: 'OpenAI', url: 'https://api.openai.com/v1', models: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini'], note: '' },
     { id: 'gemini', name: 'Google Gemini（OpenAI 兼容接口）', url: 'https://generativelanguage.googleapis.com/v1beta/openai', models: ['gemini-2.5-flash', 'gemini-2.5-pro'], note: '在 Google AI Studio 获取 Key。' },
     { id: 'siliconflow', name: '硅基流动 SiliconFlow', url: 'https://api.siliconflow.cn/v1', models: ['deepseek-ai/DeepSeek-V3', 'Qwen/Qwen2.5-72B-Instruct'], note: '' },
@@ -246,7 +246,27 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     LS.set(SETTINGS_KEY, copy);
   }
 
-  function listGames() { return LS.get(INDEX_KEY, []); }
+  // 首页列表；如果某个存档正文存上了、列表却没更新（比如存储空间满），自动补回来
+  function listGames() {
+    const idx = LS.get(INDEX_KEY, []);
+    const list = Array.isArray(idx) ? idx.filter(x => x && x.id) : [];
+    const known = new Set(list.map(x => x.id));
+    let fixed = false;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith('atg.game.')) continue;
+      const id = k.slice(9);
+      if (known.has(id)) continue;
+      const g = LS.get(k, null);
+      if (!g || !Array.isArray(g.turns)) continue;
+      const last = g.turns[g.turns.length - 1];
+      list.push({ id, title: String(g.title || '未命名'), updated: g.updated || 0, turns: g.turns.length, excerpt: last ? String(last.story || '').slice(0, 120) : '' });
+      fixed = true;
+    }
+    if (fixed) list.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+    // 列表里的条目对应的正文必须还在
+    return list.filter(x => localStorage.getItem('atg.game.' + x.id) !== null);
+  }
   function loadGame(id) { return LS.get('atg.game.' + id, null); }
   function saveGame(g) {
     // 另一个标签页改过这个存档：不覆盖，提示刷新
@@ -376,7 +396,8 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     let n = 0, bad = 0;
     for (const raw of games) {
       // 只保留认识的字段、并检查类型；一律存成新存档，不覆盖已有的
-      const g = cleanGame(raw);
+      let g = null;
+      try { g = cleanGame(raw); } catch (err) { g = null; } // 一条坏存档不影响其他存档
       if (!g) { bad++; continue; }
       g.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + n;
       if (saveGame(g)) n++; else bad++;
@@ -389,7 +410,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
   // 把外来的存档整理成安全、完整的结构（防止坏数据或恶意内容）
   function cleanGame(raw) {
     if (!raw || typeof raw !== 'object' || typeof raw.world !== 'string' || !Array.isArray(raw.turns)) return null;
-    const str = (v, max) => (typeof v === 'string' ? v : v == null ? '' : String(v)).slice(0, max || 200000);
+    const str = (v, max) => (typeof v === 'string' ? v : (typeof v === 'number' || typeof v === 'boolean') ? String(v) : '').slice(0, max || 200000);
     const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
     const strArr = (a, max) => (Array.isArray(a) ? a : []).filter(x => typeof x === 'string' || typeof x === 'number').map(x => str(x, max || 500));
     const CHANGE_T = ['up', 'down', 'new', 'warn'];
@@ -728,13 +749,19 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
   /* 滚动：最新一段回复从它的开头显示；生成时跟着往下走，但新回复的开头到了屏幕顶部就停，
      免得玩家还要往回翻。玩家自己滚动过，就不再自动滚。 */
   let userScrolled = false;
+  let autoTop = -1; // 程序自己最后一次滚到的位置
   ['wheel', 'touchmove'].forEach(ev => $('#story').addEventListener(ev, () => { if (busy) userScrolled = true; }, { passive: true }));
   $('#story').addEventListener('keydown', () => { if (busy) userScrolled = true; });
+  // 拖动滚动条：滚动位置和程序设的不一样，就说明是玩家自己滚的
+  $('#story').addEventListener('scroll', () => {
+    if (busy && autoTop >= 0 && Math.abs($('#story').scrollTop - autoTop) > 4) userScrolled = true;
+  }, { passive: true });
   function scrollToStartOf(el) {
     const box = $('#story');
     if (!el) { box.scrollTop = box.scrollHeight; return; }
     // 内容不满一屏时，浏览器会自动停在最底部
     box.scrollTop = Math.max(0, el.offsetTop - 30);
+    autoTop = box.scrollTop;
   }
   function followGrowing(el) {
     if (userScrolled || !el) return;
@@ -742,6 +769,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     const bottom = box.scrollHeight - box.clientHeight;
     const target = Math.min(bottom, el.offsetTop - 30);
     if (target > box.scrollTop) box.scrollTop = target;
+    autoTop = box.scrollTop;
   }
   function playerActHtml(a, command) {
     return `<div class="player-act ${command ? 'cmd' : ''}"><span class="act-who">${command ? '👑 ' + T('强制指令') : T('你的行动')}</span><span class="act-text">${esc(actionLabel(a))}</span></div>`;
@@ -770,6 +798,8 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
   function setCmd(on) { cmdMode = !!on; updateInputMode(); }
   $('#btnOoc').addEventListener('click', () => { setOoc(true); $('#actionInput').focus(); });
   $('#btnResume').addEventListener('click', () => { setOoc(false); $('#actionInput').focus(); });
+  $('#oocContext').checked = settings.oocContext !== false;
+  $('#oocContext').addEventListener('change', () => { settings.oocContext = $('#oocContext').checked; saveSettings(); });
   $('#btnCmd').addEventListener('click', () => { setCmd(!cmdMode); $('#actionInput').focus(); });
   $('#btnCmdOff').addEventListener('click', () => { setCmd(false); $('#actionInput').focus(); });
 
@@ -791,19 +821,31 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
   function oocMessages(text) {
     const n = game.turns.length;
     const panel = panelOf(n - 1);
-    let ctx = T('现在游戏暂停了。你不再是游戏主持人，也不要扮演任何角色。玩家以他自己的身份和你直接对话：可以讨论剧情、问规则、请你帮忙修改设定或出主意、聊和游戏无关的事，或者让你做任何其他事情。像普通的 AI 助手一样自然地回答，不需要遵守游戏的格式、回复要求、选项或状态栏。下面是这局游戏的资料，只在玩家问到时参考。');
-    const world = game.world.length > 12000 ? game.world.slice(0, 12000) + '\n……' : game.world;
-    ctx += '\n\n' + T('=== 本局设定 ===') + '\n' + world;
+    let ctx = T('现在游戏暂停了。你不再是游戏主持人，也不要扮演任何角色。玩家以他自己的身份和你直接对话：可以讨论剧情、问规则、请你帮忙修改设定或出主意、聊和游戏无关的事，或者让你做任何其他事情。像普通的 AI 助手一样自然地回答，不需要遵守游戏的格式、回复要求、选项或状态栏。');
+    const msgsOf = sys => {
+      const msgs = [{ role: 'system', content: sys }];
+      for (const m of game.ooc.slice(-12)) msgs.push({ role: m.role, content: m.content });
+      msgs.push({ role: 'user', content: text });
+      return msgs;
+    };
+    // 玩家可以选择不附带本局资料（比如问和游戏无关的事）
+    if (settings.oocContext === false) return mergeSameRole(msgsOf(ctx));
+    ctx += T('下面是这局游戏的资料，只在玩家问到时参考。');
+    // 设定按关键词发送时，这里也只带「总是发送」的核心部分
+    let world;
+    if (game.loreMode === 'match') world = (game.lore || []).filter(e => e.always).map(loreText).join('\n\n');
+    else world = game.world.length > 12000 ? game.world.slice(0, 12000) + '\n……' : game.world;
+    if (world) ctx += '\n\n' + T('=== 本局设定 ===') + '\n' + world;
     if (game.player) ctx += '\n\n' + T('=== 玩家角色 ===') + '\n' + game.player;
     if (game.core && game.core.trim()) ctx += '\n\n' + T('【基本准则】') + '\n' + game.core.trim();
     if (game.summary) ctx += '\n\n' + T('=== 前情提要（之前发生的事）===') + '\n' + game.summary;
     if (panel.size) ctx += '\n\n' + T('=== 当前状态（上一回合结束时）===') + '\n' + [...panel].map(([k, v]) => `${k}：${v}`).join('\n');
     const recent = game.turns.slice(-6).map(t => (t.action ? `【${T('玩家')}】${actionLabel(t.action)}\n` : '') + `【${T('剧情')}】${(t.story || t.raw || '').slice(0, 2000)}`).join('\n\n');
     if (recent) ctx += '\n\n' + T('=== 最近的剧情 ===') + '\n' + recent;
-    const msgs = [{ role: 'system', content: ctx }];
-    for (const m of game.ooc.slice(-12)) msgs.push({ role: m.role, content: m.content });
-    msgs.push({ role: 'user', content: text });
-    // 合并连续的同角色消息
+    return mergeSameRole(msgsOf(ctx));
+  }
+  // 合并连续的同角色消息（部分服务商不接受连续两条 user）
+  function mergeSameRole(msgs) {
     const merged = [];
     for (const m of msgs) {
       const prev = merged[merged.length - 1];
@@ -818,7 +860,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     hideError();
     const g = game;
     const cfg = currentCfg();
-    busy = true; pendingAction = { action: text, opts: { ooc: true, raw: rawInput } }; userScrolled = false;
+    busy = true; pendingAction = { action: text, opts: { ooc: true, raw: rawInput } }; userScrolled = false; autoTop = -1;
     abortCtl = new AbortController();
     $('#actionInput').value = '';
     const messages = oocMessages(text);
@@ -935,7 +977,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     }
     const b = e.target.closest('[data-q]'); if (!b || busy) return;
     const q = quickList()[+b.dataset.q];
-    if (q === T('继续') || q === '继续') return sendAction(CONTINUE);
+    if (q === T('继续') || q === '继续') return sendAction(CONTINUE, { command: cmdMode });
     if (/(……|\.\.\.|…)/.test(q)) {
       const inp = $('#actionInput');
       const pos = q.search(/……|\.\.\.|…/);
@@ -1025,13 +1067,15 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
 
   $('#btnUndo').addEventListener('click', () => {
     if (busy || !canUndo()) return;
+    const backup = JSON.stringify(game);
     const t = game.turns.pop();
     // 挂在被撤回回合后面的游戏外对话，移到新的最后一回合后面
     const newLast = game.turns[game.turns.length - 1];
     for (const m of game.ooc || []) if (m.afterAt === t.at) { m.afterAt = newLast ? newLast.at : 0; m.after = game.turns.length; }
     if (game.summarizedUpTo > game.turns.length) { game.summarizedUpTo = 0; game.summary = ''; }
-    saveGame(game); hideError(); renderAll();
-    if (t.action && t.action !== CONTINUE) $('#actionInput').value = t.action;
+    if (!saveGame(game)) { game = JSON.parse(backup); renderAll('keep'); return; } // 没存上就不撤回（保存失败的提示已经显示）
+    hideError(); renderAll();
+    if (t.action && t.action !== CONTINUE) $('#actionInput').value = (t.command ? '!' : '') + t.action;
     toast('已撤回上一回合');
   });
   function rerollLast() {
@@ -1333,6 +1377,13 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     }
     return text;
   }
+  const COMPAT = new Map();
+  // 回复内容可能是字符串，也可能是 [{type:'text', text:'…'}] 这样的数组
+  function textOf(v) {
+    if (typeof v === 'string') return v;
+    if (Array.isArray(v)) return v.map(p => typeof p === 'string' ? p : (p && (p.text || (typeof p.content === 'string' ? p.content : ''))) || '').join('');
+    return '';
+  }
   async function callAIRaw(cfg, messages, { stream, onDelta, signal, maxTokens }, meta) {
     if (cfg.provider === 'demo') return demoReply(messages, onDelta, signal);
     if (!cfg.baseUrl) throw new ApiError('还没有填写接口地址。请打开「设置」。');
@@ -1343,24 +1394,54 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
       headers['HTTP-Referer'] = location.origin;
       headers['X-Title'] = 'AI Text Game';
     }
-    const body = {
-      model: cfg.model,
-      messages,
-      temperature: +cfg.temperature,
-      max_tokens: maxTokens || +cfg.maxTokens,
-      stream: !!stream,
+    // 有些模型（如 OpenAI 的推理模型）不接受 max_tokens / temperature：记住每个模型需要的写法
+    const ck = cfg.baseUrl + '|' + cfg.model;
+    // 已知的：OpenAI 的 o 系列和 GPT-5 系列用 max_completion_tokens，且不能随意设 temperature
+    const known = /api\.openai\.com/.test(cfg.baseUrl) && /^(o\d|gpt-5)/i.test(cfg.model) ? { maxCompletion: true, noTemp: true } : {};
+    const compat = Object.assign({}, known, COMPAT.get(ck) || {});
+    const makeBody = () => {
+      const b = { model: cfg.model, messages, stream: !!stream };
+      if (!compat.noTemp) b.temperature = +cfg.temperature;
+      if (compat.maxCompletion) b.max_completion_tokens = maxTokens || +cfg.maxTokens;
+      else b.max_tokens = maxTokens || +cfg.maxTokens;
+      return b;
     };
-    let res;
-    try {
-      res = await fetch(endpoint(cfg), { method: 'POST', headers, body: JSON.stringify(body), signal });
-    } catch (e) {
-      if (e.name === 'AbortError') throw e;
-      throw new ApiError('连不上 AI 服务。可能原因：① 网络问题；② 接口地址填错；③ 这个服务商不允许网页直接连接（跨域限制）——可以换用 OpenRouter 等支持网页连接的服务商。');
-    }
-    if (!res.ok) {
+    const send = async () => {
+      try {
+        return await fetch(endpoint(cfg), { method: 'POST', headers, body: JSON.stringify(makeBody()), signal });
+      } catch (e) {
+        if (e.name === 'AbortError') throw e;
+        throw new ApiError('连不上 AI 服务。可能原因：① 网络问题；② 接口地址填错；③ 这个服务商不允许网页直接连接（跨域限制）——可以换用 OpenRouter 等支持网页连接的服务商；④ 有的服务商（如 OpenAI）在 Key 不对时也会显示成连不上，请检查 Key。');
+      }
+    };
+    const readDetail = async r => {
       let detail = '';
-      try { const j = await res.json(); detail = (j.error && (j.error.message || j.error)) || j.message || ''; } catch (e) { /* ignore */ }
-      if (typeof detail === 'object') detail = JSON.stringify(detail);
+      try {
+        let j = await r.json();
+        if (Array.isArray(j)) j = j[0] || {}; // Gemini 的错误是数组
+        detail = (j.error && (j.error.message || j.error)) || j.message || j.detail || '';
+      } catch (e) { /* ignore */ }
+      return typeof detail === 'object' ? JSON.stringify(detail) : String(detail || '');
+    };
+    let res = await send();
+    // 最多自动调整两次（max_tokens 一次、temperature 一次）
+    // 只有明确说「不支持这个参数」才调整；调整后成功了才记住
+    const unsupported = /unsupported|not supported|does not support|unrecognized|unknown (parameter|field|argument)|extra (inputs|fields)|not permitted|only the default/i;
+    let adjusted = false;
+    for (let tries = 0; tries < 2 && (res.status === 400 || res.status === 422); tries++) {
+      const d = await readDetail(res.clone());
+      if (!unsupported.test(d)) break;
+      const wantsMaxCompletion = /max_tokens|max_completion_tokens/i.test(d) && !compat.maxCompletion;
+      const noTemp = /temperature/i.test(d) && !compat.noTemp;
+      if (!wantsMaxCompletion && !noTemp) break;
+      if (wantsMaxCompletion) compat.maxCompletion = true;
+      if (noTemp) compat.noTemp = true;
+      adjusted = true;
+      res = await send();
+    }
+    if (adjusted && res.ok) COMPAT.set(ck, compat);
+    if (!res.ok) {
+      const detail = await readDetail(res);
       const map = {
         400: '请求被拒绝（400），通常是模型名称不对或参数不被支持。',
         401: 'API Key 不对或已失效（401）。',
@@ -1375,9 +1456,18 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
       let j;
       try { j = await res.json(); } catch (e) { throw new ApiError('AI 服务返回的内容看不懂（不是 JSON）。请检查接口地址。'); }
       meta.usage = j.usage || null;
+      if (j.error) throw new ApiError(T('AI 服务出错：') + (j.error.message || JSON.stringify(j.error)));
       const c = j.choices && j.choices[0];
-      const text = c && ((c.message && c.message.content) || c.text) || '';
-      if (!text) throw new ApiError('AI 返回了空内容。可以点「重试」，或换一个模型。');
+      const text = c && (textOf(c.message && c.message.content) || textOf(c.text)) || '';
+      if (c && c.finish_reason === 'error') {
+        const e = new ApiError('AI 生成到一半出错了，这一回合的内容可能不完整。');
+        e.partial = text;
+        throw e;
+      }
+      if (!text) {
+        const thought = c && c.message && (c.message.reasoning_content || c.message.reasoning);
+        throw new ApiError(thought ? 'AI 只写了思考过程、还没写正文就到了长度上限。请在「AI 设置」里把「每回合最长」调大，或换一个不需要思考的模型。' : 'AI 返回了空内容。可以点「重试」，或换一个模型。');
+      }
       return text;
     }
     // 流式（SSE）：按空行分隔事件，一个事件可以有多行 data:
@@ -1390,13 +1480,23 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
       if (data === '[DONE]') { sawDone = true; return; }
       let j;
       try { j = JSON.parse(data); } catch (e) { return; }
-      if (j.error) throw new ApiError(T('AI 服务出错：') + (j.error.message || JSON.stringify(j.error)));
+      if (j.error) {
+        // 生成到一半出错：已经收到的正文交给玩家决定要不要保留
+        const e = new ApiError(T('AI 服务出错：') + (j.error.message || JSON.stringify(j.error)));
+        e.partial = full;
+        throw e;
+      }
       if (j.usage) meta.usage = j.usage;
       const c = j.choices && j.choices[0];
       if (!c) return;
+      if (c.finish_reason === 'error') {
+        const e = new ApiError('AI 生成到一半出错了，这一回合的内容可能不完整。');
+        e.partial = full + (textOf((c.delta || {}).content) || '');
+        throw e;
+      }
       if (c.finish_reason) finished = true;
       const d = c.delta || c.message;
-      const piece = d && d.content;
+      const piece = d && textOf(d.content);
       if (piece) { full += piece; onDelta && onDelta(full); }
     };
     for (;;) {
@@ -1431,7 +1531,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
   async function sendAction(action, opts = {}) {
     if (busy) return;
     hideError();
-    busy = true; pendingAction = { action, opts }; userScrolled = false;
+    busy = true; pendingAction = { action, opts }; userScrolled = false; autoTop = -1;
     abortCtl = new AbortController();
     const g = game;
     const cfg = currentCfg();
@@ -1467,14 +1567,17 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
       if (game !== g) return; // 已离开这个存档
       const before = g.turns.slice();
       const beforeSummary = [g.summary, g.summarizedUpTo];
+      let replacedAt = null;
       if (opts.replaceLast) {
-        g.turns.pop();
+        replacedAt = g.turns.pop().at;
         if ((g.summarizedUpTo || 0) > g.turns.length) { g.summary = ''; g.summarizedUpTo = 0; }
       }
       const parsed = P.parseReply(text, { expectChoices: g.useTemplate || normPrefs(g.prefs).choices !== '0' });
       const prevPanel = g.turns.length ? [...panelOf(g.turns.length - 1)] : [];
       const turn = makeTurn(action, text, parsed, prevPanel);
       if (loreUsed.length) turn.lore = loreUsed;
+      // 重写时沿用原回合的编号，挂在它后面的游戏外对话、分支都不会丢
+      if (replacedAt != null) turn.at = replacedAt;
       if (opts.command) {
         // 强制指令的结果不算违规：不显示「超出范围」之类的提醒
         turn.command = true;
@@ -1506,7 +1609,8 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
         const why = e.name === 'AbortError' ? T('已停止。') : e.message;
         if (window.confirm(why + '\n' + T('要保留已经生成的这部分内容吗？'))) { pendingAction = null; commit(partial); return; }
       }
-      if (action && action !== CONTINUE) $('#actionInput').value = action;
+      // 恢复玩家原来输入的样子（强制指令加回 !）
+      if (action && action !== CONTINUE) $('#actionInput').value = (opts.command && !cmdMode ? '!' : '') + action;
       if (e.name === 'AbortError') { pendingAction = null; return; }
       showError(e instanceof ApiError ? e.message : (T('出错了：') + (e.message || e)));
     }
@@ -1787,7 +1891,8 @@ C. Refuse and report to the steward`,
     const cfg = readForm(); // 只用对话框里的值，不改动正在用的设置
     r.className = 'hint'; r.textContent = '正在测试…';
     try {
-      const text = await callAI(cfg, [{ role: 'user', content: '请只回复两个字：你好' }], { stream: false, maxTokens: 20 });
+      // 用和游戏一样的方式（流式或非流式）测试，并留够 token 给会先思考的模型
+      const text = await callAI(cfg, [{ role: 'user', content: '请只回复两个字：你好' }], { stream: cfg.stream, maxTokens: 400 });
       r.className = 'hint ok'; r.textContent = '连接成功！AI 回复：' + text.trim().slice(0, 40);
     } catch (e) {
       r.className = 'hint err'; r.textContent = e.message || String(e);

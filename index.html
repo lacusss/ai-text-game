@@ -6,7 +6,7 @@
 <title>AI 文游</title>
 <meta name="description" content="连接你自己的 AI，玩属于你的文字冒险游戏。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📜</text></svg>">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 
@@ -151,6 +151,7 @@
       <div id="errorBox" class="error-box hidden"></div>
       <div id="oocBanner" class="ooc-banner hidden">
         <span>⏸ 游戏已暂停：现在是你和 AI 直接对话，不受游戏规则限制，也不会写进剧情。</span>
+        <label class="check small ooc-ctx" title="关掉后，只把你的话发给 AI，不附带世界观、剧情等资料（问和游戏无关的事时可以关掉）"><input type="checkbox" id="oocContext"> 附带本局资料</label>
         <button class="btn small primary" id="btnResume">回到游戏</button>
       </div>
       <div id="cmdBanner" class="cmd-banner hidden">
@@ -309,10 +310,10 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="i18n.js?v=10"></script>
-<script src="i18n-en.js?v=10"></script>
-<script src="parser.js?v=10"></script>
-<script src="lore.js?v=10"></script>
-<script src="app.js?v=10"></script>
+<script src="i18n.js?v=12"></script>
+<script src="i18n-en.js?v=12"></script>
+<script src="parser.js?v=12"></script>
+<script src="lore.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
