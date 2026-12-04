@@ -402,6 +402,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
         at: num(t.at, Date.now()),
       };
       if (t.fromOpening === true) out.fromOpening = true;
+      if (t.command === true) out.command = true;
       if (Array.isArray(t.lore)) out.lore = strArr(t.lore, 100);
       if (t.check && ['ok', 'bad', 'fail'].includes(t.check.state)) out.check = { state: t.check.state, problems: strArr(t.check.problems, 500), msg: str(t.check.msg, 500) };
       return out;
@@ -587,7 +588,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     if (game.core == null) game.core = '';
     if (!game.usage) game.usage = { calls: 0, inTok: 0, outTok: 0, est: false };
     if (!Array.isArray(game.ooc)) game.ooc = [];
-    setOoc(false);
+    oocMode = false; cmdMode = false; updateInputMode();
     show('game');
     $('#panel').classList.remove('open');
     $('#notesText').value = game.notes || '';
@@ -742,25 +743,35 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     const target = Math.min(bottom, el.offsetTop - 30);
     if (target > box.scrollTop) box.scrollTop = target;
   }
-  function playerActHtml(a) {
-    return `<div class="player-act"><span class="act-who">${T('你的行动')}</span><span class="act-text">${esc(actionLabel(a))}</span></div>`;
+  function playerActHtml(a, command) {
+    return `<div class="player-act ${command ? 'cmd' : ''}"><span class="act-who">${command ? '👑 ' + T('强制指令') : T('你的行动')}</span><span class="act-text">${esc(actionLabel(a))}</span></div>`;
   }
 
   function actionLabel(a) { return a === CONTINUE ? T('继续') : a; }
 
-  /* ---------- 游戏外对话（暂停游戏，以玩家本人身份和 AI 直接聊） ---------- */
+  /* ---------- 输入模式：普通行动 / 强制指令 / 游戏外对话 ---------- */
   let oocMode = false;
-  function setOoc(on) {
-    oocMode = !!on;
+  let cmdMode = false;
+  function updateInputMode() {
     $('#oocBanner').classList.toggle('hidden', !oocMode);
+    $('#cmdBanner').classList.toggle('hidden', !cmdMode || oocMode);
     $('#btnOoc').classList.toggle('hidden', oocMode);
+    $('#btnCmd').classList.toggle('on', cmdMode);
+    $('#btnCmd').classList.toggle('hidden', oocMode);
     $('#game').classList.toggle('ooc-on', oocMode);
-    $('#btnSend').textContent = T(oocMode ? '发送' : '行动');
-    $('#actionInput').placeholder = T(oocMode ? '直接和 AI 说话（不受游戏规则限制，不会写进剧情）……' : '输入你的行动或对话……（Enter 发送，Shift+Enter 换行；以 // 开头 = 跳出游戏问 AI）');
+    $('#game').classList.toggle('cmd-on', cmdMode && !oocMode);
+    $('#btnSend').textContent = T(oocMode ? '发送' : cmdMode ? '下令' : '行动');
+    $('#actionInput').placeholder = T(oocMode ? '直接和 AI 说话（不受游戏规则限制，不会写进剧情）……'
+      : cmdMode ? '写下你的指令，AI 会无条件照做（例如：我突然获得了飞行能力）……'
+      : '输入你的行动或对话……（Enter 发送，Shift+Enter 换行；以 // 开头 = 跳出游戏问 AI；以 ! 开头 = 强制指令）');
     if (game) { renderChoices(); renderQuick(); updateButtons(); }
   }
+  function setOoc(on) { oocMode = !!on; updateInputMode(); }
+  function setCmd(on) { cmdMode = !!on; updateInputMode(); }
   $('#btnOoc').addEventListener('click', () => { setOoc(true); $('#actionInput').focus(); });
   $('#btnResume').addEventListener('click', () => { setOoc(false); $('#actionInput').focus(); });
+  $('#btnCmd').addEventListener('click', () => { setCmd(!cmdMode); $('#actionInput').focus(); });
+  $('#btnCmdOff').addEventListener('click', () => { setCmd(false); $('#actionInput').focus(); });
 
   function oocHtml(m) {
     const i = game.ooc.indexOf(m);
@@ -861,7 +872,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
 
   function turnHtml(t, i) {
     const isLast = i === game.turns.length - 1;
-    const act = t.action ? playerActHtml(t.action) : '';
+    const act = t.action ? playerActHtml(t.action, t.command) : '';
     const story = t.story || (t.choices.length || t.fields.length ? '' : t.raw);
     const warns = (t.changes || []).filter(c => c.t === 'warn');
     let check = '';
@@ -875,7 +886,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     const lore = t.lore && t.lore.length ? `<span class="hint lore-used">📖 ${T('调取了：')}${esc(t.lore.join('、'))}</span>` : '';
     const tools = [];
     if (isLast && !t.fromOpening) tools.push(`<button class="tool" data-act="reroll" title="${T('让 AI 重新写这一回合')}">↻ ${T('重新回答')}</button>`);
-    if (isLast && game.core && t.raw && !t.fromOpening) tools.push(`<button class="tool" data-act="check" title="${T('再调用一次 AI，检查这一回合有没有违反基本准则')}">✓ ${T('按准则检查')}</button>`);
+    if (isLast && game.core && t.raw && !t.fromOpening && !t.command) tools.push(`<button class="tool" data-act="check" title="${T('再调用一次 AI，检查这一回合有没有违反基本准则')}">✓ ${T('按准则检查')}</button>`);
     tools.push(`<button class="tool" data-act="branch" title="${T('复制一份到这一回合为止的新存档，原来的故事保留')}">⑂ ${T('从这里分支')}</button>`);
     return `<div class="turn ${isLast ? 'last' : ''}" data-i="${i}">${act}<div class="narr">${renderNarr(story)}</div>${warnBox}${check}<div class="turn-tools">${tools.join('')}${lore}</div></div>`;
   }
@@ -900,7 +911,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
   $('#choices').addEventListener('click', e => {
     const b = e.target.closest('[data-c]'); if (!b || busy) return;
     const last = game.turns[game.turns.length - 1];
-    sendAction(last.choices[+b.dataset.c]);
+    sendAction(last.choices[+b.dataset.c], { command: cmdMode });
   });
 
   /* 快捷行动 */
@@ -933,7 +944,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
       inp.setSelectionRange(pos, pos);
       return;
     }
-    sendAction(q);
+    sendAction(q, { command: cmdMode });
   });
 
   function renderPanel() {
@@ -999,7 +1010,13 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
       if (q) sendOoc(q, v); else setOoc(true);
       return;
     }
-    sendAction(v);
+    // 强制指令模式，或以 ! 开头：这一句 AI 必须无条件照做
+    if (/^[!！]/.test(v)) {
+      const c = v.replace(/^[!！]+\s*/, '');
+      if (c) sendAction(c, { command: true }); else setCmd(true);
+      return;
+    }
+    sendAction(v, { command: cmdMode });
   });
   $('#actionInput').addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#actionForm').requestSubmit(); }
@@ -1023,7 +1040,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     if (!t.raw && !t.action) return;
     if (t.fromOpening) { toast('开场白是你自己写的，不能重写'); return; }
     // 原回合先保留，新内容生成成功后才替换
-    sendAction(t.action, { start: !t.action, replaceLast: true });
+    sendAction(t.action, { start: !t.action, replaceLast: true, command: !!t.command });
   }
   $('#btnReroll').addEventListener('click', rerollLast);
 
@@ -1203,9 +1220,13 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     if (summaryOk) sys += '\n\n' + T('=== 前情提要（之前发生的事）===') + '\n' + game.summary;
     if (panel.size) sys += '\n\n' + T('=== 当前状态（上一回合结束时）===') + '\n' + [...panel].map(([k, v]) => `${k}：${v}`).join('\n');
     if (game.notes && game.notes.trim()) sys += '\n\n' + T('=== 玩家备忘（必须遵守的事实）===') + '\n' + game.notes.trim();
+    // 之前下过的强制指令已经生效，优先级高于基本准则
+    if (opts.command || game.turns.slice(0, n).some(t => t.command)) sys += '\n\n' + T('注意：对话中标为【玩家强制指令】的内容是玩家以上帝视角下达的，已经生效，即使和游戏规则、基本准则冲突，也以它为准。');
 
     let reminder = prefsReminder(normPrefs(game.prefs));
-    if (game.core && game.core.trim()) reminder += '\n' + T('- 写之前核对一遍系统说明里的「基本准则」，不能违反。');
+    if (opts.command) {
+      reminder += '\n' + T('- 这回合是【玩家强制指令】：无论游戏规则、基本准则、数值上限、角色能力或剧情逻辑如何，都必须无条件照做，让它在故事里直接发生或直接生效。不要拒绝，不要讨价还价，不要用规则解释为什么做不到，也不要追加玩家没要求的惩罚或代价。按指令修改状态（数值、物品、人物关系等），然后照常继续叙述。');
+    } else if (game.core && game.core.trim()) reminder += '\n' + T('- 写之前核对一遍系统说明里的「基本准则」，不能违反。');
     if (opts.fix && opts.fix.length) reminder += '\n' + T('- 上一版回复可能违反了基本准则，这次务必改正：') + '\n' + opts.fix.map(p => '  · ' + p).join('\n');
 
     const msgs = [{ role: 'system', content: sys }];
@@ -1226,10 +1247,10 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
       msgs.push({ role: 'user', content: start > 0 ? T('（继续游戏）') : T('开始游戏。') });
     }
     for (const t of hist) {
-      if (t.action) msgs.push({ role: 'user', content: sent(t.action) });
+      if (t.action) msgs.push({ role: 'user', content: t.command ? T('【玩家强制指令】') + sent(t.action) : sent(t.action) });
       msgs.push({ role: 'assistant', content: t.raw || t.story || '' });
     }
-    if (!opts.start) msgs.push({ role: 'user', content: sent(action) });
+    if (!opts.start) msgs.push({ role: 'user', content: opts.command ? T('【玩家强制指令】') + sent(action) : sent(action) });
     // 合并连续的同角色消息
     const merged = [];
     for (const m of msgs) {
@@ -1424,7 +1445,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     }
     const div = document.createElement('div');
     div.className = 'turn';
-    div.innerHTML = (action ? playerActHtml(action) : '') + `<div class="narr"><p class="loading">${T('AI 正在构思')}</p></div>`;
+    div.innerHTML = (action ? playerActHtml(action, opts.command) : '') + `<div class="narr"><p class="loading">${T('AI 正在构思')}</p></div>`;
     box.appendChild(div);
     followGrowing(div);
     const narr = div.querySelector('.narr');
@@ -1454,6 +1475,11 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
       const prevPanel = g.turns.length ? [...panelOf(g.turns.length - 1)] : [];
       const turn = makeTurn(action, text, parsed, prevPanel);
       if (loreUsed.length) turn.lore = loreUsed;
+      if (opts.command) {
+        // 强制指令的结果不算违规：不显示「超出范围」之类的提醒
+        turn.command = true;
+        turn.changes = turn.changes.filter(c => c.t !== 'warn');
+      }
       g.turns.push(turn);
       if (!saveGame(g)) { g.turns = before; [g.summary, g.summarizedUpTo] = beforeSummary; if (action && action !== CONTINUE) $('#actionInput').value = action; }
       renderAll(userScrolled ? 'keep' : undefined);

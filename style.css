@@ -395,3 +395,16 @@ body[data-theme="light"] .ooc-banner { color: #2f5f96; }
 .ooc-text p { margin: 0 0 .6em; }
 .ooc-msg .turn-tools { opacity: 1; }
 #game.ooc-on .action-form textarea { border-color: rgba(127, 167, 217, .6); }
+
+/* 强制指令 */
+.cmd-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  max-width: 760px; margin: 6px auto 0; width: calc(100% - 32px);
+  padding: 8px 14px; border-radius: 12px; font-size: 13px;
+  background: rgba(217, 181, 108, .12); border: 1px solid rgba(217, 181, 108, .55); color: var(--gold2);
+}
+#btnCmd.on { border-color: var(--gold); color: var(--gold2); background: rgba(217, 181, 108, .15); }
+#game.cmd-on .action-form textarea { border-color: var(--gold); }
+.turn .player-act.cmd { border-color: rgba(217, 181, 108, .55); border-left-color: var(--gold); background: rgba(217, 181, 108, .1); color: var(--gold2); }
+.player-act.cmd .act-who { color: var(--gold); }
+body[data-theme="light"] .turn .player-act.cmd { color: #6b4c12; }
