@@ -361,3 +361,26 @@ body[data-theme="light"] .turn .player-act { color: #2f5f96; }
 body[data-theme="light"] .choice:hover { background: #fbf7ee; }
 body[data-theme="light"] .btn.primary { color: #fff; }
 body[data-theme="sepia"] .gamebar { background: rgba(43, 36, 24, .9); }
+
+/* 本局设置 */
+.setting-line { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; margin-bottom: 6px; }
+.setting-line span:last-child { color: var(--gold2); text-align: right; }
+#gameDlg { width: min(640px, calc(100vw - 24px)); }
+.dlg-sec { margin: 22px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+.wide-dlg .prefs .pref-grid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+
+/* 游戏外对话 */
+.ooc-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  max-width: 760px; margin: 6px auto 0; width: calc(100% - 32px);
+  padding: 8px 14px; border-radius: 12px; font-size: 13px;
+  background: rgba(127, 167, 217, .12); border: 1px solid rgba(127, 167, 217, .45); color: #c3d6ef;
+}
+body[data-theme="light"] .ooc-banner { color: #2f5f96; }
+.ooc-msg { max-width: 760px; margin: 0 auto 18px; padding: 10px 14px; border-radius: 12px; border: 1px dashed rgba(127, 167, 217, .5); background: rgba(127, 167, 217, .06); }
+.ooc-msg.me { border-style: solid; background: rgba(127, 167, 217, .12); }
+.ooc-who { font-size: 12px; color: var(--accent); margin-bottom: 4px; font-weight: 600; }
+.ooc-text { font-size: 15px; line-height: 1.75; }
+.ooc-text p { margin: 0 0 .6em; }
+.ooc-msg .turn-tools { opacity: 1; }
+#game.ooc-on .action-form textarea { border-color: rgba(127, 167, 217, .6); }

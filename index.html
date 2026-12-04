@@ -6,7 +6,7 @@
 <title>AI 文游</title>
 <meta name="description" content="连接你自己的 AI，玩属于你的文字冒险游戏。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📜</text></svg>">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 
@@ -138,7 +138,8 @@
           </div>
         </div>
       </div>
-      <button class="btn ghost small" id="btnSettingsGame" title="AI 设置">设置</button>
+      <button class="btn ghost small" id="btnGameSettings" title="回复偏好、基本准则、规则书等，游戏中随时可改">本局设置</button>
+      <button class="btn ghost small" id="btnSettingsGame" title="服务商、Key、模型">AI 设置</button>
       <button class="btn ghost small panel-toggle" id="btnPanel" title="显示 / 隐藏面板">面板</button>
     </div>
   </header>
@@ -148,12 +149,17 @@
       <div id="story" class="story"></div>
       <div id="choices" class="choices"></div>
       <div id="errorBox" class="error-box hidden"></div>
+      <div id="oocBanner" class="ooc-banner hidden">
+        <span>⏸ 游戏已暂停：现在是你和 AI 直接对话，不受游戏规则限制，也不会写进剧情。</span>
+        <button class="btn small primary" id="btnResume">回到游戏</button>
+      </div>
       <div id="quickBar" class="quick-bar"></div>
       <form id="actionForm" class="action-form">
-        <textarea id="actionInput" rows="2" placeholder="输入你的行动或对话……（Enter 发送，Shift+Enter 换行）"></textarea>
+        <textarea id="actionInput" rows="2" placeholder="输入你的行动或对话……（Enter 发送，Shift+Enter 换行；以 // 开头 = 跳出游戏问 AI）"></textarea>
         <div class="action-btns">
           <button type="button" class="btn ghost hidden" id="btnStop">停止</button>
           <button type="submit" class="btn primary" id="btnSend">行动</button>
+          <button type="button" class="btn ghost small" id="btnOoc" title="暂停游戏，以你自己的身份和 AI 直接对话">暂停 · 和 AI 聊</button>
         </div>
       </form>
     </main>
@@ -178,33 +184,10 @@
         <textarea id="notesText" rows="4" placeholder="例如：我的剑已经断了；小林是我的师妹"></textarea>
       </div>
       <div class="panel-sec">
-        <details id="gamePrefsBox">
-          <summary>回复偏好：<span id="prefsSummary"></span></summary>
-          <p class="hint">改完下一回合生效。</p>
-          <div id="gamePrefs" class="prefs"></div>
-        </details>
-      </div>
-      <div class="panel-sec">
-        <details id="ruleBox">
-          <summary>规则书：<span id="ruleSummary"></span></summary>
-          <label class="lbl" for="gameCore">基本准则（每回合都发给 AI）</label>
-          <textarea id="gameCore" rows="5"></textarea>
-          <label class="lbl" for="gameLoreMode">设定怎么发给 AI</label>
-          <select id="gameLoreMode">
-            <option value="all">每回合发送全部设定</option>
-            <option value="match">按关键词只发送相关部分</option>
-          </select>
-          <p class="hint" id="loreUsed"></p>
-          <details>
-            <summary>词条和关键词（<span id="loreCount">0</span> 条）</summary>
-            <p class="hint">本回合行动或最近几回合提到某个关键词，就会把这条设定发给 AI。「总是发送」的条目每回合都发。关键词用逗号分开，建议用两个字以上的词（「王城」比「城」好）。</p>
-            <div id="loreList" class="lore-list" data-no-i18n></div>
-            <div class="row gap wrap-row">
-              <button class="btn small ghost" id="btnLoreAdd">添加词条</button>
-              <button class="btn small ghost" id="btnLoreResplit">按设定重新切分</button>
-            </div>
-          </details>
-        </details>
+        <h3>本局设置</h3>
+        <div class="setting-line"><span class="hint">回复偏好</span><span id="prefsSummary"></span></div>
+        <div class="setting-line"><span class="hint">规则书</span><span id="ruleSummary"></span></div>
+        <button class="btn small ghost" id="btnGameSettings2">修改本局设置</button>
       </div>
       <div class="panel-sec">
         <h3>本局用量</h3>
@@ -215,14 +198,62 @@
           <summary>前情提要（自动整理）</summary>
           <p id="summaryText" class="summary-text hint" data-no-i18n>还没有。玩到一定回合后会自动整理。</p>
         </details>
-        <details>
-          <summary>本局设定</summary>
-          <pre id="worldView" class="world-view" data-no-i18n></pre>
-        </details>
       </div>
     </aside>
   </div>
 </section>
+
+<!-- 本局设置（游戏中随时可改） -->
+<dialog id="gameDlg">
+  <form method="dialog" class="dlg wide-dlg">
+    <div class="row-between">
+      <h2>本局设置</h2>
+      <button value="close" class="btn ghost small">完成</button>
+    </div>
+    <p class="hint">改动自动保存，下一回合生效。</p>
+
+    <label class="lbl" for="gsTitle">存档名称</label>
+    <input id="gsTitle" type="text">
+    <label class="lbl" for="gsPlayer">我的角色</label>
+    <textarea id="gsPlayer" rows="2" placeholder="名字、身份、性格……"></textarea>
+
+    <h3 class="card-title dlg-sec">回复偏好</h3>
+    <div id="gamePrefs" class="prefs"></div>
+
+    <h3 class="card-title dlg-sec">规则书</h3>
+    <label class="lbl" for="gameCore">基本准则（每回合都发给 AI，优先级最高）</label>
+    <textarea id="gameCore" rows="5"></textarea>
+    <label class="lbl" for="gameLoreMode">设定怎么发给 AI</label>
+    <select id="gameLoreMode">
+      <option value="all">每回合发送全部设定</option>
+      <option value="match">按关键词只发送相关部分</option>
+    </select>
+    <p class="hint" id="loreUsed"></p>
+    <details>
+      <summary>词条和关键词（<span id="loreCount">0</span> 条）</summary>
+      <p class="hint">本回合行动或最近几回合提到某个关键词，就会把这条设定发给 AI。「总是发送」的条目每回合都发。关键词用逗号分开，建议用两个字以上的词（「王城」比「城」好）。</p>
+      <div id="loreList" class="lore-list" data-no-i18n></div>
+      <div class="row gap wrap-row">
+        <button type="button" class="btn small ghost" id="btnLoreAdd">添加词条</button>
+        <button type="button" class="btn small ghost" id="btnLoreResplit">按设定重新切分</button>
+      </div>
+    </details>
+
+    <h3 class="card-title dlg-sec">界面辅助模板</h3>
+    <label class="check"><input type="checkbox" id="gsUseTemplate"> 使用「界面辅助模板」</label>
+    <details>
+      <summary>查看 / 修改模板</summary>
+      <textarea id="gsTemplate" rows="10"></textarea>
+    </details>
+
+    <h3 class="card-title dlg-sec">世界观 / 剧情指令</h3>
+    <p class="hint">开局后不能修改。想补充或纠正，可以写进「我的备忘」或「基本准则」。</p>
+    <details>
+      <summary>查看本局设定</summary>
+      <pre id="worldView" class="world-view" data-no-i18n></pre>
+    </details>
+  </form>
+</dialog>
 
 <!-- AI 设置 -->
 <dialog id="settingsDlg">
@@ -273,10 +304,10 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="i18n.js?v=7"></script>
-<script src="i18n-en.js?v=7"></script>
-<script src="parser.js?v=7"></script>
-<script src="lore.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="i18n.js?v=8"></script>
+<script src="i18n-en.js?v=8"></script>
+<script src="parser.js?v=8"></script>
+<script src="lore.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

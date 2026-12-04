@@ -420,6 +420,8 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
         ? raw.lore.filter(e => e && typeof e === 'object').map(e => ({ id: str(e.id, 40) || Lore.newId(), title: str(e.title, 100), keys: strArr(e.keys, 40).slice(0, 30), content: str(e.content, 50000), always: e.always === true }))
         : Lore.splitWorld(str(raw.world)),
       lang: raw.lang === 'en' ? 'en' : 'zh',
+      ooc: (Array.isArray(raw.ooc) ? raw.ooc : []).filter(m => m && (m.role === 'user' || m.role === 'assistant'))
+        .map(m => ({ role: m.role, content: str(m.content, 50000), after: Math.max(0, Math.floor(num(m.after, 0))), afterAt: m.afterAt == null ? undefined : num(m.afterAt, 0), at: num(m.at, Date.now()) })),
       usage: { calls: num(raw.usage && raw.usage.calls, 0), inTok: num(raw.usage && raw.usage.inTok, 0), outTok: num(raw.usage && raw.usage.outTok, 0), est: !!(raw.usage && raw.usage.est) },
       turns,
     };
@@ -560,7 +562,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     saveSettings();
     const opening = $('#openingText').value.trim();
     if (opening) {
-      const parsed = P.parseReply(opening, { expectChoices: $('#useTemplate').checked });
+      const parsed = P.parseReply(opening, { expectChoices: $('#useTemplate').checked || setupPrefs.choices !== '0' });
       g.turns.push(Object.assign(makeTurn('', opening, parsed, []), { fromOpening: true }));
     }
     saveGame(g);
@@ -584,24 +586,50 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     if (!game.loreMode) game.loreMode = 'all';
     if (game.core == null) game.core = '';
     if (!game.usage) game.usage = { calls: 0, inTok: 0, outTok: 0, est: false };
+    if (!Array.isArray(game.ooc)) game.ooc = [];
+    setOoc(false);
     show('game');
     $('#panel').classList.remove('open');
-    $('#gameName').textContent = game.title;
     $('#notesText').value = game.notes || '';
-    $('#worldView').textContent = game.world + (game.player ? '\n\n【' + T('我的角色') + '】\n' + game.player : '');
+    refreshGameForms();
+    hideError();
+    renderAll();
+    if (autoStart && !game.turns.length) sendAction('', { start: true });
+  }
+
+  // 把当前存档的值填进「本局设置」里的各个输入框（打开存档、或别的标签页改过时调用）
+  function refreshGameForms() {
+    $('#gameName').textContent = game.title;
+    $('#worldView').textContent = game.world;
+    $('#gsTitle').value = game.title;
+    $('#gsPlayer').value = game.player || '';
+    $('#gsUseTemplate').checked = !!game.useTemplate;
+    $('#gsTemplate').value = game.template || defaultTemplate();
     game.prefs = normPrefs(game.prefs);
     $('#prefsSummary').textContent = prefsSummaryText(game.prefs);
     renderPrefsForm($('#gamePrefs'), game.prefs, p => {
       $('#prefsSummary').textContent = prefsSummaryText(p);
       saveGame(game);
     });
-    $('#gameCore').value = game.core;
-    $('#gameLoreMode').value = game.loreMode;
-    hideError();
-    renderAll();
+    $('#gameCore').value = game.core || '';
+    $('#gameLoreMode').value = game.loreMode || 'all';
     renderLoreList();
-    if (autoStart && !game.turns.length) sendAction('', { start: true });
   }
+
+  /* 本局设置窗口：游戏中随时可改（世界观除外） */
+  const openGameDlg = () => { $('#panel').classList.remove('open'); $('#gameDlg').showModal(); };
+  $('#btnGameSettings').addEventListener('click', openGameDlg);
+  $('#btnGameSettings2').addEventListener('click', openGameDlg);
+  $('#gsTitle').addEventListener('input', () => {
+    const v = $('#gsTitle').value.trim();
+    if (!v) return;
+    game.title = v.slice(0, 60);
+    $('#gameName').textContent = game.title;
+    saveGame(game);
+  });
+  $('#gsPlayer').addEventListener('input', () => { game.player = $('#gsPlayer').value; saveGame(game); });
+  $('#gsUseTemplate').addEventListener('change', () => { game.useTemplate = $('#gsUseTemplate').checked; saveGame(game); });
+  $('#gsTemplate').addEventListener('input', () => { game.template = $('#gsTemplate').value; saveGame(game); });
 
   function panelOf(idx) {
     // 截至第 idx 回合的面板（逐回合合并，后面的覆盖前面的）
@@ -684,7 +712,11 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
 
   function renderAll() {
     const box = $('#story');
-    box.innerHTML = game.turns.map((t, i) => turnHtml(t, i)).join('') || '';
+    // 游戏外对话插在它发生时所在的回合后面（after = 当时已有几回合）
+    const ooc = game.ooc || [];
+    const pos = m => { if (m.afterAt === 0) return 0; if (m.afterAt != null) { const k = game.turns.findIndex(t => t.at === m.afterAt); if (k >= 0) return k + 1; } return Math.min(m.after, game.turns.length); };
+    const oocAt = k => ooc.filter(m => pos(m) === k).map(oocHtml).join('');
+    box.innerHTML = oocAt(0) + game.turns.map((t, i) => turnHtml(t, i) + oocAt(i + 1)).join('');
     renderChoices();
     renderQuick();
     renderPanel();
@@ -693,6 +725,117 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
   }
 
   function actionLabel(a) { return a === CONTINUE ? T('继续') : a; }
+
+  /* ---------- 游戏外对话（暂停游戏，以玩家本人身份和 AI 直接聊） ---------- */
+  let oocMode = false;
+  function setOoc(on) {
+    oocMode = !!on;
+    $('#oocBanner').classList.toggle('hidden', !oocMode);
+    $('#btnOoc').classList.toggle('hidden', oocMode);
+    $('#game').classList.toggle('ooc-on', oocMode);
+    $('#btnSend').textContent = T(oocMode ? '发送' : '行动');
+    $('#actionInput').placeholder = T(oocMode ? '直接和 AI 说话（不受游戏规则限制，不会写进剧情）……' : '输入你的行动或对话……（Enter 发送，Shift+Enter 换行；以 // 开头 = 跳出游戏问 AI）');
+    if (game) { renderChoices(); renderQuick(); updateButtons(); }
+  }
+  $('#btnOoc').addEventListener('click', () => { setOoc(true); $('#actionInput').focus(); });
+  $('#btnResume').addEventListener('click', () => { setOoc(false); $('#actionInput').focus(); });
+
+  function oocHtml(m) {
+    const i = game.ooc.indexOf(m);
+    if (m.role === 'user') return `<div class="ooc-msg me"><div class="ooc-who">${T('你（游戏外）')}</div><div class="ooc-text" data-no-i18n>${renderNarr(m.content)}</div></div>`;
+    return `<div class="ooc-msg ai"><div class="ooc-who">${T('AI（游戏外）')}</div><div class="ooc-text" data-no-i18n>${renderNarr(m.content)}</div>
+      <div class="turn-tools"><button class="tool" data-ooc-note="${i}" title="${T('把这段内容加到「我的备忘」，以后每回合都会告诉 AI')}">📌 ${T('加到我的备忘')}</button></div></div>`;
+  }
+  $('#story').addEventListener('click', e => {
+    const b = e.target.closest('[data-ooc-note]'); if (!b) return;
+    const m = game.ooc[+b.dataset.oocNote]; if (!m) return;
+    game.notes = ((game.notes || '').trim() + '\n' + m.content.trim()).trim();
+    $('#notesText').value = game.notes;
+    saveGame(game);
+    toast('已加到「我的备忘」，可以在右侧面板里修改');
+  });
+
+  function oocMessages(text) {
+    const n = game.turns.length;
+    const panel = panelOf(n - 1);
+    let ctx = T('现在游戏暂停了。你不再是游戏主持人，也不要扮演任何角色。玩家以他自己的身份和你直接对话：可以讨论剧情、问规则、请你帮忙修改设定或出主意、聊和游戏无关的事，或者让你做任何其他事情。像普通的 AI 助手一样自然地回答，不需要遵守游戏的格式、回复要求、选项或状态栏。下面是这局游戏的资料，只在玩家问到时参考。');
+    const world = game.world.length > 12000 ? game.world.slice(0, 12000) + '\n……' : game.world;
+    ctx += '\n\n' + T('=== 本局设定 ===') + '\n' + world;
+    if (game.player) ctx += '\n\n' + T('=== 玩家角色 ===') + '\n' + game.player;
+    if (game.core && game.core.trim()) ctx += '\n\n' + T('【基本准则】') + '\n' + game.core.trim();
+    if (game.summary) ctx += '\n\n' + T('=== 前情提要（之前发生的事）===') + '\n' + game.summary;
+    if (panel.size) ctx += '\n\n' + T('=== 当前状态（上一回合结束时）===') + '\n' + [...panel].map(([k, v]) => `${k}：${v}`).join('\n');
+    const recent = game.turns.slice(-6).map(t => (t.action ? `【${T('玩家')}】${actionLabel(t.action)}\n` : '') + `【${T('剧情')}】${(t.story || t.raw || '').slice(0, 2000)}`).join('\n\n');
+    if (recent) ctx += '\n\n' + T('=== 最近的剧情 ===') + '\n' + recent;
+    const msgs = [{ role: 'system', content: ctx }];
+    for (const m of game.ooc.slice(-12)) msgs.push({ role: m.role, content: m.content });
+    msgs.push({ role: 'user', content: text });
+    // 合并连续的同角色消息
+    const merged = [];
+    for (const m of msgs) {
+      const prev = merged[merged.length - 1];
+      if (prev && prev.role === m.role && m.role !== 'system') prev.content += '\n\n' + m.content;
+      else merged.push(Object.assign({}, m));
+    }
+    return merged;
+  }
+
+  async function sendOoc(text, rawInput) {
+    if (busy || !text) return;
+    hideError();
+    const g = game;
+    const cfg = currentCfg();
+    busy = true; pendingAction = { action: text, opts: { ooc: true, raw: rawInput } };
+    abortCtl = new AbortController();
+    $('#actionInput').value = '';
+    const messages = oocMessages(text);
+    const anchor = g.turns[g.turns.length - 1];
+    const userMsg = { role: 'user', content: text, after: g.turns.length, afterAt: anchor ? anchor.at : 0, at: Date.now() };
+    g.ooc.push(userMsg);
+    renderAll();
+    const box = $('#story');
+    const div = document.createElement('div');
+    div.className = 'ooc-msg ai';
+    div.innerHTML = `<div class="ooc-who">${T('AI（游戏外）')}</div><div class="ooc-text" data-no-i18n><p class="loading">${T('AI 正在构思')}</p></div>`;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+    const out = div.querySelector('.ooc-text');
+    let raf = 0, latest = '';
+    const onDelta = full => {
+      latest = full;
+      if (raf) return;
+      raf = requestAnimationFrame(() => { raf = 0; out.innerHTML = renderNarr(latest.replace(/<think>[\s\S]*?(<\/think>|$)/gi, '')); box.scrollTop = box.scrollHeight; });
+    };
+    const finish = reply => {
+      if (game !== g) return;
+      g.ooc.push({ role: 'assistant', content: reply.replace(/<think>[\s\S]*?<\/think>/gi, '').trim(), after: userMsg.after, afterAt: userMsg.afterAt, at: Date.now() });
+      saveGame(g);
+      renderAll();
+    };
+    try {
+      let reply;
+      if (cfg.provider === 'demo') {
+        reply = T('（演示模式没有连接 AI，所以这里只是示例回复。连接你自己的 AI 后，暂停时可以像普通聊天一样问它任何事，比如讨论剧情走向、请它帮你写规则、或者聊别的。）');
+      } else {
+        reply = await callAI(cfg, messages, { stream: cfg.stream, onDelta, signal: abortCtl.signal, onUsage: u => addUsage(g, u) });
+      }
+      busy = false; pendingAction = null;
+      if (raf) cancelAnimationFrame(raf);
+      finish(reply);
+    } catch (e) {
+      busy = false;
+      if (raf) cancelAnimationFrame(raf);
+      if (game !== g) return;
+      const partial = e.name === 'AbortError' ? latest : e.partial;
+      if (partial && partial.trim()) { pendingAction = null; finish(partial); return; }
+      g.ooc = g.ooc.filter(m => m !== userMsg);
+      saveGame(g);
+      renderAll();
+      $('#actionInput').value = rawInput || text;
+      if (e.name === 'AbortError') { pendingAction = null; return; }
+      showError(e instanceof ApiError ? e.message : (T('出错了：') + (e.message || e)));
+    }
+  }
 
   function turnHtml(t, i) {
     const isLast = i === game.turns.length - 1;
@@ -716,7 +859,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
   }
 
   $('#story').addEventListener('click', e => {
-    const b = e.target.closest('[data-act]'); if (!b || busy) return;
+    const b = e.target.closest('[data-act]'); if (!b || busy || oocMode) return;
     const i = +b.closest('.turn').dataset.i;
     const t = game.turns[i];
     if (!t) return;
@@ -729,7 +872,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
   function renderChoices() {
     const box = $('#choices');
     const last = game.turns[game.turns.length - 1];
-    if (busy || !last || !last.choices || !last.choices.length) { box.innerHTML = ''; return; }
+    if (busy || oocMode || !last || !last.choices || !last.choices.length) { box.innerHTML = ''; return; }
     box.innerHTML = last.choices.map((c, i) => `<button class="choice" data-c="${i}"><span class="num">${i + 1}</span><span data-no-i18n>${esc(c)}</span></button>`).join('');
   }
   $('#choices').addEventListener('click', e => {
@@ -746,7 +889,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
   }
   function renderQuick() {
     const bar = $('#quickBar');
-    if (!game || !game.turns.length) { bar.innerHTML = ''; return; }
+    if (!game || !game.turns.length || oocMode) { bar.innerHTML = ''; return; }
     bar.innerHTML = quickList().map((q, i) => `<button class="quick" data-q="${i}" ${busy ? 'disabled' : ''} data-no-i18n>${esc(q)}</button>`).join('') +
       `<button class="quick edit" id="btnQuickEdit" title="${T('自定义快捷行动')}">✎</button>`;
   }
@@ -808,9 +951,10 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
 
   function updateButtons() {
     $('#btnSend').disabled = busy;
+    $('#btnOoc').disabled = busy;
     $('#btnStop').classList.toggle('hidden', !busy);
-    $('#btnUndo').disabled = busy || !canUndo();
-    $('#btnReroll').disabled = busy || !game.turns.length;
+    $('#btnUndo').disabled = busy || oocMode || !canUndo();
+    $('#btnReroll').disabled = busy || oocMode || !game.turns.length;
     document.querySelectorAll('.choice, .quick, .tool').forEach(b => { b.disabled = busy; });
   }
   function canUndo() { return game.turns.length > 1 || (game.turns.length === 1 && game.turns[0].action); }
@@ -826,6 +970,13 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     e.preventDefault();
     const v = $('#actionInput').value.trim();
     if (!v || busy) return;
+    // 暂停中：直接和 AI 聊；以 // 开头：临时跳出游戏问一句
+    if (oocMode) return sendOoc(v, v);
+    if (/^(\/\/|／／)/.test(v)) {
+      const q = v.replace(/^(\/\/|／／)\s*/, '');
+      if (q) sendOoc(q, v); else setOoc(true);
+      return;
+    }
     sendAction(v);
   });
   $('#actionInput').addEventListener('keydown', e => {
@@ -836,6 +987,9 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
   $('#btnUndo').addEventListener('click', () => {
     if (busy || !canUndo()) return;
     const t = game.turns.pop();
+    // 挂在被撤回回合后面的游戏外对话，移到新的最后一回合后面
+    const newLast = game.turns[game.turns.length - 1];
+    for (const m of game.ooc || []) if (m.afterAt === t.at) { m.afterAt = newLast ? newLast.at : 0; m.after = game.turns.length; }
     if (game.summarizedUpTo > game.turns.length) { game.summarizedUpTo = 0; game.summary = ''; }
     saveGame(game); hideError(); renderAll();
     if (t.action && t.action !== CONTINUE) $('#actionInput').value = t.action;
@@ -857,6 +1011,8 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     copy.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     copy.title = game.title.replace(/（分支\d*）$|\(branch\s*\d*\)$/i, '') + T('（分支）');
     copy.turns = copy.turns.slice(0, i + 1);
+    const keepAt = new Set([0, ...copy.turns.map(t => t.at)]);
+    copy.ooc = (copy.ooc || []).filter(m => m.afterAt != null ? keepAt.has(m.afterAt) : m.after <= i + 1);
     const last = copy.turns[copy.turns.length - 1];
     if (last) delete last.check;
     // 摘要覆盖到分支点（或更后）就清掉，免得把分支之后的剧情带进来
@@ -924,7 +1080,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
       <div class="lore-item" data-id="${esc(e.id)}">
         <div class="row gap">
           <input class="lore-title grow" type="text" value="${esc(e.title)}" data-f="title" placeholder="${T('标题')}">
-          <button class="btn small ghost danger" data-f="del" title="${T('删除这条')}">✕</button>
+          <button type="button" class="btn small ghost danger" data-f="del" title="${T('删除这条')}">✕</button>
         </div>
         <input class="lore-keys" type="text" value="${esc((e.keys || []).join('，'))}" data-f="keys" placeholder="${T('关键词，用逗号分开')}">
         <label class="check small"><input type="checkbox" data-f="always" ${e.always ? 'checked' : ''}> ${T('总是发送')}</label>
@@ -1107,7 +1263,12 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     if (tt) tt.check = result;
     addUsage(target, usage);
     saveGame(target);
-    if (game === target) renderAll();
+    if (game === target) {
+      // 正在生成别的内容时，只更新这一回合，不打断正在显示的文字
+      const idx = target.turns.indexOf(tt);
+      const el = busy && idx >= 0 ? document.querySelector(`.turn[data-i="${idx}"]`) : null;
+      if (el) { el.outerHTML = turnHtml(tt, idx); renderPanel(); } else if (!busy) renderAll(); else renderPanel();
+    }
   }
 
   /* ---------- 调用 AI ---------- */
@@ -1268,7 +1429,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
         g.turns.pop();
         if ((g.summarizedUpTo || 0) > g.turns.length) { g.summary = ''; g.summarizedUpTo = 0; }
       }
-      const parsed = P.parseReply(text, { expectChoices: g.useTemplate });
+      const parsed = P.parseReply(text, { expectChoices: g.useTemplate || normPrefs(g.prefs).choices !== '0' });
       const prevPanel = g.turns.length ? [...panelOf(g.turns.length - 1)] : [];
       const turn = makeTurn(action, text, parsed, prevPanel);
       if (loreUsed.length) turn.lore = loreUsed;
@@ -1312,7 +1473,8 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     $('#btnRetry').onclick = () => {
       if (!pendingAction) return;
       const p = pendingAction;
-      sendAction(p.action, p.opts);
+      if (p.opts && p.opts.ooc) { $('#actionInput').value = ''; sendOoc(p.action, p.opts.raw); }
+      else sendAction(p.action, p.opts);
     };
     $('#btnErrSettings').onclick = openSettings;
   }
@@ -1593,6 +1755,7 @@ C. Refuse and report to the steward`,
     if (!fresh) return;
     game = fresh;
     $('#notesText').value = game.notes || '';
+    refreshGameForms();
     renderAll();
     toast('已同步另一个标签页里的最新进度');
   });
