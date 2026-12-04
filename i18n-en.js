@@ -25,6 +25,7 @@ I18N.add({
   '直接和 AI 说话（不受游戏规则限制，不会写进剧情）……': 'Talk to the AI directly (no game rules; not added to the story)...',
   '发送': 'Send',
   '你（游戏外）': 'You (out of game)',
+  '你的行动': 'Your action',
   'AI（游戏外）': 'AI (out of game)',
   '加到我的备忘': 'Add to my notes',
   '把这段内容加到「我的备忘」，以后每回合都会告诉 AI': 'Add this to "My notes" so the AI is told every turn',

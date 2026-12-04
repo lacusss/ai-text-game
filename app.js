@@ -710,7 +710,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     return { action, raw, story: parsed.story, choices: parsed.choices, fields: parsed.fields, changes, at: Date.now() };
   }
 
-  function renderAll() {
+  function renderAll(keepScroll) {
     const box = $('#story');
     // 游戏外对话插在它发生时所在的回合后面（after = 当时已有几回合）
     const ooc = game.ooc || [];
@@ -721,7 +721,29 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     renderQuick();
     renderPanel();
     updateButtons();
-    box.scrollTop = box.scrollHeight;
+    if (keepScroll !== 'keep') scrollToStartOf(box.lastElementChild);
+  }
+
+  /* 滚动：最新一段回复从它的开头显示；生成时跟着往下走，但新回复的开头到了屏幕顶部就停，
+     免得玩家还要往回翻。玩家自己滚动过，就不再自动滚。 */
+  let userScrolled = false;
+  ['wheel', 'touchmove'].forEach(ev => $('#story').addEventListener(ev, () => { if (busy) userScrolled = true; }, { passive: true }));
+  $('#story').addEventListener('keydown', () => { if (busy) userScrolled = true; });
+  function scrollToStartOf(el) {
+    const box = $('#story');
+    if (!el) { box.scrollTop = box.scrollHeight; return; }
+    // 内容不满一屏时，浏览器会自动停在最底部
+    box.scrollTop = Math.max(0, el.offsetTop - 30);
+  }
+  function followGrowing(el) {
+    if (userScrolled || !el) return;
+    const box = $('#story');
+    const bottom = box.scrollHeight - box.clientHeight;
+    const target = Math.min(bottom, el.offsetTop - 30);
+    if (target > box.scrollTop) box.scrollTop = target;
+  }
+  function playerActHtml(a) {
+    return `<div class="player-act"><span class="act-who">${T('你的行动')}</span><span class="act-text">${esc(actionLabel(a))}</span></div>`;
   }
 
   function actionLabel(a) { return a === CONTINUE ? T('继续') : a; }
@@ -785,7 +807,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     hideError();
     const g = game;
     const cfg = currentCfg();
-    busy = true; pendingAction = { action: text, opts: { ooc: true, raw: rawInput } };
+    busy = true; pendingAction = { action: text, opts: { ooc: true, raw: rawInput } }; userScrolled = false;
     abortCtl = new AbortController();
     $('#actionInput').value = '';
     const messages = oocMessages(text);
@@ -798,19 +820,19 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     div.className = 'ooc-msg ai';
     div.innerHTML = `<div class="ooc-who">${T('AI（游戏外）')}</div><div class="ooc-text" data-no-i18n><p class="loading">${T('AI 正在构思')}</p></div>`;
     box.appendChild(div);
-    box.scrollTop = box.scrollHeight;
+    followGrowing(div);
     const out = div.querySelector('.ooc-text');
     let raf = 0, latest = '';
     const onDelta = full => {
       latest = full;
       if (raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; out.innerHTML = renderNarr(latest.replace(/<think>[\s\S]*?(<\/think>|$)/gi, '')); box.scrollTop = box.scrollHeight; });
+      raf = requestAnimationFrame(() => { raf = 0; out.innerHTML = renderNarr(latest.replace(/<think>[\s\S]*?(<\/think>|$)/gi, '')); followGrowing(div); });
     };
     const finish = reply => {
       if (game !== g) return;
       g.ooc.push({ role: 'assistant', content: reply.replace(/<think>[\s\S]*?<\/think>/gi, '').trim(), after: userMsg.after, afterAt: userMsg.afterAt, at: Date.now() });
       saveGame(g);
-      renderAll();
+      renderAll(userScrolled ? 'keep' : undefined);
     };
     try {
       let reply;
@@ -839,7 +861,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
 
   function turnHtml(t, i) {
     const isLast = i === game.turns.length - 1;
-    const act = t.action ? `<div class="player-act">${esc(actionLabel(t.action))}</div>` : '';
+    const act = t.action ? playerActHtml(t.action) : '';
     const story = t.story || (t.choices.length || t.fields.length ? '' : t.raw);
     const warns = (t.changes || []).filter(c => c.t === 'warn');
     let check = '';
@@ -1237,7 +1259,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     if (cfg.provider === 'demo') { toast('演示模式不能检查，请先连接 AI'); return; }
     checking.add(key);
     delete t.check;
-    renderAll();
+    renderAll('keep');
     const before = [...panelOf(i - 1)].map(([k, v]) => `${k}：${v}`).join('\n') || T('（无）');
     const messages = [
       { role: 'system', content: T('你是文字冒险游戏的规则检查员。根据「基本准则」检查「本回合回复」是否违反了其中任何一条。只检查明确违反的情况，没把握的不要算。只输出 JSON，格式：{"result":"ok"} 或 {"result":"problems","problems":[{"rule":"准则编号或原文","quote":"回复里的原句","reason":"为什么违反"}]} 或 {"result":"unsure","reason":"为什么无法判断"}。') },
@@ -1267,7 +1289,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
       // 正在生成别的内容时，只更新这一回合，不打断正在显示的文字
       const idx = target.turns.indexOf(tt);
       const el = busy && idx >= 0 ? document.querySelector(`.turn[data-i="${idx}"]`) : null;
-      if (el) { el.outerHTML = turnHtml(tt, idx); renderPanel(); } else if (!busy) renderAll(); else renderPanel();
+      if (el) { el.outerHTML = turnHtml(tt, idx); renderPanel(); } else if (!busy) renderAll('keep'); else renderPanel();
     }
   }
 
@@ -1388,7 +1410,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
   async function sendAction(action, opts = {}) {
     if (busy) return;
     hideError();
-    busy = true; pendingAction = { action, opts };
+    busy = true; pendingAction = { action, opts }; userScrolled = false;
     abortCtl = new AbortController();
     const g = game;
     const cfg = currentCfg();
@@ -1402,9 +1424,9 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
     }
     const div = document.createElement('div');
     div.className = 'turn';
-    div.innerHTML = (action ? `<div class="player-act">${esc(actionLabel(action))}</div>` : '') + `<div class="narr"><p class="loading">${T('AI 正在构思')}</p></div>`;
+    div.innerHTML = (action ? playerActHtml(action) : '') + `<div class="narr"><p class="loading">${T('AI 正在构思')}</p></div>`;
     box.appendChild(div);
-    box.scrollTop = box.scrollHeight;
+    followGrowing(div);
     const narr = div.querySelector('.narr');
 
     let raf = 0, latest = '';
@@ -1416,8 +1438,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
         const shown = latest.replace(/<think>[\s\S]*?(<\/think>|$)/gi, '');
         narr.classList.add('streaming');
         narr.innerHTML = renderNarr(shown);
-        const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
-        if (nearBottom) box.scrollTop = box.scrollHeight;
+        followGrowing(div);
       });
     };
 
@@ -1435,7 +1456,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
       if (loreUsed.length) turn.lore = loreUsed;
       g.turns.push(turn);
       if (!saveGame(g)) { g.turns = before; [g.summary, g.summarizedUpTo] = beforeSummary; if (action && action !== CONTINUE) $('#actionInput').value = action; }
-      renderAll();
+      renderAll(userScrolled ? 'keep' : undefined);
     };
 
     let loreUsed = [];
@@ -1756,7 +1777,7 @@ C. Refuse and report to the steward`,
     game = fresh;
     $('#notesText').value = game.notes || '';
     refreshGameForms();
-    renderAll();
+    renderAll('keep');
     toast('已同步另一个标签页里的最新进度');
   });
 
