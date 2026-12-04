@@ -30,7 +30,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* 通用 */
 .wrap { max-width: 1100px; margin: 0 auto; padding: 0 20px 40px; }
-.wrap.narrow { max-width: 760px; }
+.wrap.narrow { max-width: var(--col); }
 .row { display: flex; align-items: center; }
 .row.gap, .gap { gap: 8px; }
 .wrap-row { flex-wrap: wrap; }
@@ -143,7 +143,7 @@ details textarea { margin-top: 6px; font-size: 13px; }
 .game-layout { flex: 1; display: grid; grid-template-columns: 1fr 320px; min-height: 0; }
 .story-col { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
 .story { flex: 1; overflow-y: auto; padding: 24px clamp(16px, 5vw, 60px) 8px; position: relative; }
-.turn { max-width: 760px; margin: 0 auto 22px; }
+.turn { max-width: var(--col); margin: 0 auto 22px; }
 /* 回合之间的分隔线，让每段回复界限清楚 */
 .turn + .turn, .ooc-msg + .turn { border-top: 1px solid var(--line); padding-top: 26px; margin-top: 6px; position: relative; }
 .turn + .turn::before, .ooc-msg + .turn::before {
@@ -179,7 +179,7 @@ body[data-theme="sepia"] .turn .player-act { color: #e6ddf5; }
 .choices {
   display: grid; gap: 10px;
   padding: 8px clamp(16px, 5vw, 60px) 4px;
-  max-width: calc(760px + 2 * clamp(16px, 5vw, 60px));
+  max-width: calc(var(--col) + 2 * clamp(16px, 5vw, 60px));
   margin: 0 auto; width: 100%;
 }
 .choice {
@@ -202,7 +202,7 @@ body[data-theme="sepia"] .turn .player-act { color: #e6ddf5; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 .error-box {
-  max-width: 760px; margin: 8px auto; width: calc(100% - 32px);
+  max-width: var(--col); margin: 8px auto; width: calc(100% - 32px);
   background: rgba(224, 122, 122, .1);
   border: 1px solid rgba(224, 122, 122, .45);
   border-radius: 12px; padding: 12px 16px; font-size: 14px;
@@ -213,7 +213,7 @@ body[data-theme="sepia"] .turn .player-act { color: #e6ddf5; }
 .action-form {
   display: flex; gap: 10px; align-items: flex-end;
   padding: 12px clamp(16px, 5vw, 60px) 16px;
-  max-width: calc(760px + 2 * clamp(16px, 5vw, 60px));
+  max-width: calc(var(--col) + 2 * clamp(16px, 5vw, 60px));
   margin: 0 auto; width: 100%;
 }
 .action-form textarea { flex: 1; min-height: 46px; max-height: 160px; resize: none; }
@@ -332,7 +332,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); }
 .quick-bar {
   display: flex; flex-wrap: wrap; gap: 6px;
   padding: 6px clamp(16px, 5vw, 60px) 0;
-  max-width: calc(760px + 2 * clamp(16px, 5vw, 60px)); margin: 0 auto; width: 100%;
+  max-width: calc(var(--col) + 2 * clamp(16px, 5vw, 60px)); margin: 0 auto; width: 100%;
 }
 .quick { border: 1px solid var(--line); background: var(--bg2); color: var(--muted); border-radius: 99px; padding: 3px 12px; font-size: 13px; cursor: pointer; }
 .quick:hover { border-color: var(--gold); color: var(--gold2); }
@@ -383,12 +383,12 @@ body[data-theme="sepia"] .gamebar { background: rgba(43, 36, 24, .9); }
 /* 游戏外对话 */
 .ooc-banner {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  max-width: 760px; margin: 6px auto 0; width: calc(100% - 32px);
+  max-width: var(--col); margin: 6px auto 0; width: calc(100% - 32px);
   padding: 8px 14px; border-radius: 12px; font-size: 13px;
   background: rgba(127, 167, 217, .12); border: 1px solid rgba(127, 167, 217, .45); color: #c3d6ef;
 }
 body[data-theme="light"] .ooc-banner { color: #2f5f96; }
-.ooc-msg { max-width: 760px; margin: 0 auto 18px; padding: 10px 14px; border-radius: 12px; border: 1px dashed rgba(127, 167, 217, .5); background: rgba(127, 167, 217, .06); }
+.ooc-msg { max-width: var(--col); margin: 0 auto 18px; padding: 10px 14px; border-radius: 12px; border: 1px dashed rgba(127, 167, 217, .5); background: rgba(127, 167, 217, .06); }
 .ooc-msg.me { border-style: solid; background: rgba(127, 167, 217, .12); }
 .ooc-who { font-size: 12px; color: var(--accent); margin-bottom: 4px; font-weight: 600; }
 .ooc-text { font-size: 15px; line-height: 1.75; }
@@ -399,7 +399,7 @@ body[data-theme="light"] .ooc-banner { color: #2f5f96; }
 /* 强制指令 */
 .cmd-banner {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-  max-width: 760px; margin: 6px auto 0; width: calc(100% - 32px);
+  max-width: var(--col); margin: 6px auto 0; width: calc(100% - 32px);
   padding: 8px 14px; border-radius: 12px; font-size: 13px;
   background: rgba(217, 181, 108, .12); border: 1px solid rgba(217, 181, 108, .55); color: var(--gold2);
 }
@@ -421,3 +421,35 @@ body[data-theme="light"] .turn .player-act.cmd { color: #6b4c12; }
 body[data-theme="light"] * { scrollbar-color: rgba(120, 110, 90, .25) transparent; }
 body[data-theme="light"] ::-webkit-scrollbar-thumb { background-color: rgba(120, 110, 90, .22); }
 .ooc-ctx { margin: 0; font-size: 12px; color: inherit; }
+
+/* ===== 充分利用空间（2026-12-04） ===== */
+:root { --col: 860px; color-scheme: dark; }
+@media (min-width: 1500px) { :root { --col: 980px; } }
+body[data-theme="light"] { color-scheme: light; }
+
+/* 选项更紧凑；宽屏时两列并排 */
+.choices { gap: 6px; padding-top: 6px; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .choices { grid-template-columns: 1fr 1fr; } }
+.choice { padding: 7px 12px; font-size: 14.5px; line-height: 1.5; border-radius: 10px; gap: 10px; }
+.choice:hover { transform: none; }
+.choice .num { font-size: 12px; min-width: 14px; }
+
+/* 快捷行动和模式按钮放在同一行，输入框和发送按钮并排，去掉空档 */
+.tool-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 6px clamp(16px, 5vw, 60px) 0;
+  max-width: calc(var(--col) + 2 * clamp(16px, 5vw, 60px)); margin: 0 auto; width: 100%;
+}
+.tool-row .quick-bar { padding: 0; margin: 0; width: auto; max-width: none; flex: 1; }
+.mode-btns { display: flex; gap: 6px; margin-left: auto; }
+.mode-btns .btn { padding: 3px 10px; font-size: 12.5px; border-radius: 99px; }
+.action-form { padding-top: 8px; padding-bottom: 12px; align-items: stretch; }
+.action-form textarea { min-height: 44px; }
+.action-btns { flex-direction: row; align-items: stretch; }
+.action-btns .btn { min-width: 76px; }
+.story { padding-top: 16px; }
+.tool-row .quick-bar { flex: 1 1 360px; min-width: 0; }
+@media (max-width: 860px) {
+  .tool-row .quick-bar { flex-basis: 100%; }
+  .mode-btns { margin-left: 0; }
+}

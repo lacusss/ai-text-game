@@ -6,7 +6,7 @@
 <title>AI 文游</title>
 <meta name="description" content="连接你自己的 AI，玩属于你的文字冒险游戏。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📜</text></svg>">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 
@@ -158,14 +158,18 @@
         <span>👑 强制指令模式：你说的每一句，AI 都会无条件照做，不受游戏规则和基本准则限制。</span>
         <button class="btn small ghost" id="btnCmdOff">关闭</button>
       </div>
-      <div id="quickBar" class="quick-bar"></div>
+      <div class="tool-row">
+        <div id="quickBar" class="quick-bar"></div>
+        <div class="mode-btns">
+          <button type="button" class="btn ghost small" id="btnCmd" title="开启后，你说的话 AI 会无条件照做，不受游戏规则限制">👑 强制指令</button>
+          <button type="button" class="btn ghost small" id="btnOoc" title="暂停游戏，以你自己的身份和 AI 直接对话">暂停 · 和 AI 聊</button>
+        </div>
+      </div>
       <form id="actionForm" class="action-form">
         <textarea id="actionInput" rows="2" placeholder="输入你的行动或对话……（Enter 发送，Shift+Enter 换行；以 // 开头 = 跳出游戏问 AI）"></textarea>
         <div class="action-btns">
           <button type="button" class="btn ghost hidden" id="btnStop">停止</button>
           <button type="submit" class="btn primary" id="btnSend">行动</button>
-          <button type="button" class="btn ghost small" id="btnCmd" title="开启后，你说的话 AI 会无条件照做，不受游戏规则限制">👑 强制指令</button>
-          <button type="button" class="btn ghost small" id="btnOoc" title="暂停游戏，以你自己的身份和 AI 直接对话">暂停 · 和 AI 聊</button>
         </div>
       </form>
     </main>
@@ -310,10 +314,10 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="i18n.js?v=12"></script>
-<script src="i18n-en.js?v=12"></script>
-<script src="parser.js?v=12"></script>
-<script src="lore.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="i18n.js?v=13"></script>
+<script src="i18n-en.js?v=13"></script>
+<script src="parser.js?v=13"></script>
+<script src="lore.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
