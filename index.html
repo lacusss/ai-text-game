@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 文游</title>
+<meta name="description" content="连接你自己的 AI，玩属于你的文字冒险游戏。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📜</text></svg>">
+<link rel="stylesheet" href="style.css?v=7">
+</head>
+<body>
+
+<!-- 首页 -->
+<section id="home" class="screen">
+  <header class="hero">
+    <h1>AI 文游</h1>
+    <p class="tagline">连接你自己的 AI，写下属于你的故事</p>
+    <div class="hero-actions">
+      <button class="btn primary big" id="btnNew">开始新游戏</button>
+      <button class="btn ghost big" id="btnSettingsHome">AI 设置</button>
+    </div>
+    <p class="api-status" id="apiStatus"></p>
+    <button class="btn ghost small lang-btn" id="btnLang">English</button>
+  </header>
+  <div class="wrap">
+    <div class="row-between">
+      <h2 class="section-title">我的存档</h2>
+      <div class="row gap">
+        <label class="btn small ghost file-btn">导入存档
+          <input type="file" id="saveImport" accept=".json,application/json" hidden>
+        </label>
+        <button class="btn small ghost" id="btnExportAll">导出全部存档</button>
+      </div>
+    </div>
+    <div id="saveList" class="save-list"></div>
+  </div>
+  <footer class="foot">存档和 API Key 只保存在你的浏览器里。剧情会发送给你连接的 AI 服务商。</footer>
+</section>
+
+<!-- 新游戏设置 -->
+<section id="setup" class="screen hidden">
+  <div class="wrap narrow">
+    <div class="topline">
+      <button class="btn ghost" data-go="home">← 返回</button>
+      <h2>新游戏</h2>
+    </div>
+
+    <div class="card">
+      <div class="row-between">
+        <label class="lbl" for="worldText">世界观 / 剧情指令</label>
+        <div class="row gap">
+          <label class="btn small ghost file-btn">导入文件
+            <input type="file" id="fileImport" accept=".txt,.md,.json,text/plain,application/json" hidden>
+          </label>
+        </div>
+      </div>
+      <p class="hint">粘贴或导入你的文游设定（世界观、规则、人物、玩法说明都可以）。支持 txt / md / json，常见的角色卡、世界书也能读。</p>
+      <textarea id="worldText" rows="12" placeholder="例如：这是一个修仙世界……你扮演一名外门弟子……每回合给出 3 个选项……"></textarea>
+      <div class="examples">
+        <span class="hint">没有设定？试试示例：</span>
+        <div id="exampleList" class="row gap wrap-row"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 class="card-title">规则书</h3>
+      <div class="row-between">
+        <label class="lbl" for="coreText">基本准则（每回合都会发给 AI，优先级最高）</label>
+        <button type="button" class="btn small ghost" id="btnExtractCore">从设定里提取</button>
+      </div>
+      <p class="hint">写下绝对不能出错的规则，一行一条，比如「体力为 0 时角色昏迷」「金币不能变成负数」「主角不会飞」。可以自己写，也可以点「从设定里提取」后再修改。</p>
+      <textarea id="coreText" rows="5" placeholder="1. ……&#10;2. ……"></textarea>
+      <label class="lbl" for="loreMode">设定怎么发给 AI</label>
+      <select id="loreMode">
+        <option value="all">每回合发送全部设定（设定不长时推荐）</option>
+        <option value="match">按关键词只发送相关部分（设定很长时推荐，更省钱）</option>
+      </select>
+      <p class="hint" id="loreHint"></p>
+    </div>
+
+    <div class="card">
+      <label class="lbl" for="gameTitle">存档名称</label>
+      <input id="gameTitle" type="text" placeholder="不填就自动取名">
+      <label class="lbl" for="playerText">我的角色（可选）</label>
+      <textarea id="playerText" rows="3" placeholder="名字、身份、性格……不填就交给 AI 或设定决定"></textarea>
+      <label class="lbl" for="openingText">开场白（可选）</label>
+      <textarea id="openingText" rows="3" placeholder="不填的话，AI 会自己写开场"></textarea>
+    </div>
+
+    <div class="card">
+      <h3 class="card-title">回复偏好</h3>
+      <p class="hint">每回合都会提醒 AI 按这里的要求回复。游戏中也可以在右侧面板随时修改。</p>
+      <div id="setupPrefs" class="prefs"></div>
+    </div>
+
+    <div class="card">
+      <label class="check"><input type="checkbox" id="useTemplate" checked> 使用「界面辅助模板」</label>
+      <p class="hint">建议 AI 在每次回复末尾写出时间、天气、状态和几个选项，界面能显示得更完整。不用也能玩：系统会尽量从 AI 的回复里自己识别。</p>
+      <details>
+        <summary>查看 / 修改模板</summary>
+        <textarea id="templateText" rows="12"></textarea>
+        <button class="btn small ghost" id="btnResetTemplate">恢复默认模板</button>
+      </details>
+    </div>
+
+    <div class="row-end">
+      <button class="btn primary big" id="btnStart">开始游戏</button>
+    </div>
+  </div>
+</section>
+
+<!-- 游戏界面 -->
+<section id="game" class="screen hidden">
+  <header class="gamebar">
+    <button class="btn ghost small" data-go="home" title="回到首页">← 首页</button>
+    <h2 id="gameName" class="game-name" data-no-i18n></h2>
+    <div class="row gap">
+      <button class="btn ghost small" id="btnUndo" title="撤回上一回合">撤回</button>
+      <button class="btn ghost small" id="btnReroll" title="让 AI 重写最后一回合">重写</button>
+      <div class="menu-wrap">
+        <button class="btn ghost small" id="btnExport" title="导出故事或存档">导出</button>
+        <div class="menu hidden" id="exportMenu">
+          <button class="menu-item" id="btnExportTxt">故事文本（.txt）</button>
+          <button class="menu-item" id="btnExportSave">存档文件（.json，可导入）</button>
+        </div>
+      </div>
+      <div class="menu-wrap">
+        <button class="btn ghost small" id="btnRead" title="字号、行距、主题">Aa</button>
+        <div class="menu hidden read-menu" id="readMenu">
+          <label class="pref"><span>字号 <b id="fsVal"></b></span><input type="range" id="fsRange" min="14" max="22" step="1"></label>
+          <label class="pref"><span>行距 <b id="lhVal"></b></span><input type="range" id="lhRange" min="1.5" max="2.4" step="0.1"></label>
+          <div class="pref"><span>主题</span>
+            <div class="row gap" id="themeBtns">
+              <button class="btn small ghost" data-theme="dark">深色</button>
+              <button class="btn small ghost" data-theme="sepia">护眼</button>
+              <button class="btn small ghost" data-theme="light">浅色</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <button class="btn ghost small" id="btnSettingsGame" title="AI 设置">设置</button>
+      <button class="btn ghost small panel-toggle" id="btnPanel" title="显示 / 隐藏面板">面板</button>
+    </div>
+  </header>
+
+  <div class="game-layout">
+    <main class="story-col">
+      <div id="story" class="story"></div>
+      <div id="choices" class="choices"></div>
+      <div id="errorBox" class="error-box hidden"></div>
+      <div id="quickBar" class="quick-bar"></div>
+      <form id="actionForm" class="action-form">
+        <textarea id="actionInput" rows="2" placeholder="输入你的行动或对话……（Enter 发送，Shift+Enter 换行）"></textarea>
+        <div class="action-btns">
+          <button type="button" class="btn ghost hidden" id="btnStop">停止</button>
+          <button type="submit" class="btn primary" id="btnSend">行动</button>
+        </div>
+      </form>
+    </main>
+
+    <aside id="panel" class="panel">
+      <div class="env" id="envBox"></div>
+      <div class="panel-sec">
+        <h3>状态</h3>
+        <div id="statList" class="stat-list"><p class="hint">AI 回复里出现状态信息后会显示在这里。</p></div>
+      </div>
+      <div class="panel-sec" id="changeSec">
+        <h3>本回合变化</h3>
+        <div id="changeList" class="change-list"><p class="hint">暂无</p></div>
+      </div>
+      <div class="panel-sec">
+        <h3>人物</h3>
+        <div id="charList" class="char-list"><p class="hint">AI 回复里出现「在场人物」后会记录在这里。</p></div>
+      </div>
+      <div class="panel-sec">
+        <h3>我的备忘</h3>
+        <p class="hint">写在这里的内容每回合都会告诉 AI，可用来纠正它记错的事。</p>
+        <textarea id="notesText" rows="4" placeholder="例如：我的剑已经断了；小林是我的师妹"></textarea>
+      </div>
+      <div class="panel-sec">
+        <details id="gamePrefsBox">
+          <summary>回复偏好：<span id="prefsSummary"></span></summary>
+          <p class="hint">改完下一回合生效。</p>
+          <div id="gamePrefs" class="prefs"></div>
+        </details>
+      </div>
+      <div class="panel-sec">
+        <details id="ruleBox">
+          <summary>规则书：<span id="ruleSummary"></span></summary>
+          <label class="lbl" for="gameCore">基本准则（每回合都发给 AI）</label>
+          <textarea id="gameCore" rows="5"></textarea>
+          <label class="lbl" for="gameLoreMode">设定怎么发给 AI</label>
+          <select id="gameLoreMode">
+            <option value="all">每回合发送全部设定</option>
+            <option value="match">按关键词只发送相关部分</option>
+          </select>
+          <p class="hint" id="loreUsed"></p>
+          <details>
+            <summary>词条和关键词（<span id="loreCount">0</span> 条）</summary>
+            <p class="hint">本回合行动或最近几回合提到某个关键词，就会把这条设定发给 AI。「总是发送」的条目每回合都发。关键词用逗号分开，建议用两个字以上的词（「王城」比「城」好）。</p>
+            <div id="loreList" class="lore-list" data-no-i18n></div>
+            <div class="row gap wrap-row">
+              <button class="btn small ghost" id="btnLoreAdd">添加词条</button>
+              <button class="btn small ghost" id="btnLoreResplit">按设定重新切分</button>
+            </div>
+          </details>
+        </details>
+      </div>
+      <div class="panel-sec">
+        <h3>本局用量</h3>
+        <p id="usageText" class="hint">还没有调用 AI。</p>
+      </div>
+      <div class="panel-sec">
+        <details>
+          <summary>前情提要（自动整理）</summary>
+          <p id="summaryText" class="summary-text hint" data-no-i18n>还没有。玩到一定回合后会自动整理。</p>
+        </details>
+        <details>
+          <summary>本局设定</summary>
+          <pre id="worldView" class="world-view" data-no-i18n></pre>
+        </details>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- AI 设置 -->
+<dialog id="settingsDlg">
+  <form method="dialog" class="dlg">
+    <h2>AI 设置</h2>
+    <p class="hint">支持所有「OpenAI 兼容」接口。Key 只存在这台设备的浏览器里，直接发给你选择的服务商。</p>
+    <label class="lbl" for="provider">服务商</label>
+    <select id="provider"></select>
+    <p class="hint" id="providerNote"></p>
+    <label class="lbl" for="baseUrl">接口地址</label>
+    <input id="baseUrl" type="url" placeholder="https://api.example.com/v1">
+    <label class="lbl" for="apiKey">API Key</label>
+    <input id="apiKey" type="password" autocomplete="off" placeholder="sk-...">
+    <label class="lbl" for="model">模型名称</label>
+    <input id="model" type="text" list="modelList" autocomplete="off">
+    <datalist id="modelList"></datalist>
+    <div class="row gap">
+      <div class="grow">
+        <label class="lbl" for="temperature">创意度 <span id="tempVal"></span></label>
+        <input id="temperature" type="range" min="0" max="1.5" step="0.1">
+      </div>
+      <div>
+        <label class="lbl" for="maxTokens">每回合最长</label>
+        <select id="maxTokens">
+          <option value="800">短</option>
+          <option value="1500">中</option>
+          <option value="3000">长</option>
+        </select>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" id="streamOn"> 边生成边显示（个别服务商不支持时可关掉）</label>
+    <label class="lbl">价格（可选，用来估算花费，美元 / 每百万 tokens）</label>
+    <div class="row gap">
+      <input id="priceIn" type="text" inputmode="decimal" placeholder="输入价格，如 0.27">
+      <input id="priceOut" type="text" inputmode="decimal" placeholder="输出价格，如 1.10">
+    </div>
+    <label class="check"><input type="checkbox" id="rememberKey"> 在这台设备上记住 Key（不勾选的话，关掉网页后要重新填；公用电脑请不要勾选）</label>
+    <p id="testResult" class="hint"></p>
+    <div class="row-between">
+      <button type="button" class="btn ghost" id="btnTest">测试连接</button>
+      <div class="row gap">
+        <button value="cancel" class="btn ghost">取消</button>
+        <button type="button" class="btn primary" id="btnSaveSettings">保存</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="i18n.js?v=7"></script>
+<script src="i18n-en.js?v=7"></script>
+<script src="parser.js?v=7"></script>
+<script src="lore.js?v=7"></script>
+<script src="app.js?v=7"></script>
+</body>
+</html>
