@@ -472,11 +472,16 @@ body[data-theme="light"] { color-scheme: light; }
 
 /* ===== 手机适配（只在窄屏生效，电脑端不变） ===== */
 @media (max-width: 860px) {
-  /* 主题、语言按钮不再贴在右上角（iPhone 装成 App 后那里是状态栏、点不到），挪到中间 */
-  .top-right { position: static; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
-  .install-btn { margin-top: 12px; }
-  .hero { padding-top: max(48px, calc(env(safe-area-inset-top) + 28px)); }
+  /* 整个界面往下推：顶部先空出手机状态栏（时间、电量那一排）的高度，再多留一点空白，
+     这样右上角和游戏顶栏的所有按钮都点得到。按钮位置本身不变。 */
+  .screen { padding-top: calc(env(safe-area-inset-top, 0px) + 14px); }
+  #game { height: 100vh; height: 100dvh; box-sizing: border-box; }
+  .gamebar { padding-top: 10px; }
+  .hero { padding-top: 56px; }
   .hero-actions { padding: 0 8px; }
+  /* 对话框也避开状态栏 */
+  dialog { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px); margin-top: calc(env(safe-area-inset-top, 0px) + 12px); }
+  .dlg { max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px); }
   /* 侧滑面板底部避开 iPhone 的横条 */
   .panel { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 }

@@ -1036,7 +1036,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
 
   $('#notesText').addEventListener('input', () => { if (game) { game.notes = $('#notesText').value; saveGame(game); } });
   $('#btnPanel').addEventListener('click', () => {
-    $('#panel').style.top = $('.gamebar').offsetHeight + 'px';
+    $('#panel').style.top = Math.round($('.gamebar').getBoundingClientRect().bottom) + 'px';
     $('#panel').classList.toggle('open');
   });
   $('.story-col').addEventListener('click', () => $('#panel').classList.remove('open'));
