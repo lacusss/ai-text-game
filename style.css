@@ -453,3 +453,14 @@ body[data-theme="light"] { color-scheme: light; }
   .tool-row .quick-bar { flex-basis: 100%; }
   .mode-btns { margin-left: 0; }
 }
+
+/* 安装按钮和说明 */
+.install-btn { margin-top: 10px; }
+.install-steps ol { margin: 8px 0 12px; padding-left: 20px; line-height: 1.8; }
+.install-steps li { margin-bottom: 4px; }
+/* 装成 App 后，避开手机顶部刘海和底部横条 */
+@supports (padding: env(safe-area-inset-top)) {
+  .gamebar { padding-top: max(10px, env(safe-area-inset-top)); }
+  .action-form { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .hero { padding-top: max(70px, calc(env(safe-area-inset-top) + 40px)); }
+}

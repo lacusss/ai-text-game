@@ -2,11 +2,18 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AI 文游</title>
 <meta name="description" content="连接你自己的 AI，玩属于你的文字冒险游戏。">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📜</text></svg>">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#12131a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AI 文游">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 
@@ -20,6 +27,7 @@
       <button class="btn ghost big" id="btnSettingsHome">AI 设置</button>
     </div>
     <p class="api-status" id="apiStatus"></p>
+    <button class="btn ghost small install-btn hidden" id="btnInstall">📲 安装到桌面 / 主屏幕</button>
     <button class="btn ghost small lang-btn" id="btnLang">English</button>
   </header>
   <div class="wrap">
@@ -265,6 +273,16 @@
   </form>
 </dialog>
 
+<!-- 安装说明（iPhone / 不支持一键安装的浏览器） -->
+<dialog id="installDlg">
+  <form method="dialog" class="dlg">
+    <h2>安装到主屏幕</h2>
+    <div id="installSteps" class="install-steps"></div>
+    <p class="hint">安装后可以像 App 一样从图标打开，全屏显示；没网时也能打开查看存档（和 AI 对话需要联网）。存档仍然只保存在这台设备上。</p>
+    <div class="row-end"><button value="close" class="btn primary">知道了</button></div>
+  </form>
+</dialog>
+
 <!-- AI 设置 -->
 <dialog id="settingsDlg">
   <form method="dialog" class="dlg">
@@ -314,10 +332,10 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="i18n.js?v=13"></script>
-<script src="i18n-en.js?v=13"></script>
-<script src="parser.js?v=13"></script>
-<script src="lore.js?v=13"></script>
-<script src="app.js?v=13"></script>
+<script src="i18n.js?v=14"></script>
+<script src="i18n-en.js?v=14"></script>
+<script src="parser.js?v=14"></script>
+<script src="lore.js?v=14"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

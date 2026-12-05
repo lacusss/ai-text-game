@@ -1913,6 +1913,35 @@ C. Refuse and report to the steward`,
   });
 
   /* ---------- 启动 ---------- */
+  /* ---------- 安装成「软件」（PWA） ---------- */
+  // 离线缓存：没网时也能打开网站（AI 对话仍需联网）
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('./sw.js').catch(() => { /* 没有也能正常使用 */ });
+  }
+  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let installPrompt = null;
+  // 已经安装、在「软件」里打开时，不显示安装按钮
+  if (!isStandalone()) $('#btnInstall').classList.remove('hidden');
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
+  window.addEventListener('appinstalled', () => { $('#btnInstall').classList.add('hidden'); installPrompt = null; toast('已安装，可以从桌面或主屏幕的图标打开'); });
+  $('#btnInstall').addEventListener('click', async () => {
+    // 支持一键安装的浏览器（电脑 Chrome / Edge、安卓 Chrome）：直接弹出系统的安装窗口
+    if (installPrompt) {
+      installPrompt.prompt();
+      try { await installPrompt.userChoice; } catch (e) { /* ignore */ }
+      installPrompt = null;
+      return;
+    }
+    // 其他情况：告诉玩家手动怎么装
+    let steps;
+    if (isIOS) steps = [T('用 Safari 打开这个网页（微信等 App 里打开的话，先点右上角「…」选「在 Safari 中打开」）'), T('点屏幕下方的「分享」按钮（方框加向上的箭头）'), T('往下找到「添加到主屏幕」，点「添加」')];
+    else if (/android/i.test(navigator.userAgent)) steps = [T('用 Chrome 打开这个网页'), T('点右上角的「⋮」菜单'), T('选「添加到主屏幕」或「安装应用」')];
+    else steps = [T('用 Chrome 或 Edge 打开这个网页'), T('点地址栏右侧的「安装」图标（一个电脑加向下箭头），或者右上角「⋮」菜单 →「投放、保存和分享」→「安装页面为应用」'), T('点「安装」，之后可以从桌面或开始菜单打开')];
+    $('#installSteps').innerHTML = '<ol>' + steps.map(s => `<li>${esc(s)}</li>`).join('') + '</ol>';
+    $('#installDlg').showModal();
+  });
+
   applyRead();
   resetSetup();
   show('home');
