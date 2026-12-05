@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="AI 文游">
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 
@@ -28,7 +28,15 @@
     </div>
     <p class="api-status" id="apiStatus"></p>
     <button class="btn ghost small install-btn hidden" id="btnInstall">📲 安装到桌面 / 主屏幕</button>
-    <button class="btn ghost small lang-btn" id="btnLang">English</button>
+    <div class="top-right">
+      <select id="homeTheme" class="theme-select" title="主题">
+        <option value="auto">◐ 跟随系统</option>
+        <option value="light">☀ 浅色</option>
+        <option value="dark">☾ 深色</option>
+        <option value="sepia">📖 护眼</option>
+      </select>
+      <button class="btn ghost small" id="btnLang">English</button>
+    </div>
   </header>
   <div class="wrap">
     <div class="row-between">
@@ -138,10 +146,11 @@
           <label class="pref"><span>字号 <b id="fsVal"></b></span><input type="range" id="fsRange" min="14" max="22" step="1"></label>
           <label class="pref"><span>行距 <b id="lhVal"></b></span><input type="range" id="lhRange" min="1.5" max="2.4" step="0.1"></label>
           <div class="pref"><span>主题</span>
-            <div class="row gap" id="themeBtns">
+            <div class="row gap wrap-row" id="themeBtns">
+              <button class="btn small ghost" data-theme="auto">跟随系统</button>
+              <button class="btn small ghost" data-theme="light">浅色</button>
               <button class="btn small ghost" data-theme="dark">深色</button>
               <button class="btn small ghost" data-theme="sepia">护眼</button>
-              <button class="btn small ghost" data-theme="light">浅色</button>
             </div>
           </div>
         </div>
@@ -332,10 +341,10 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="i18n.js?v=14"></script>
-<script src="i18n-en.js?v=14"></script>
-<script src="parser.js?v=14"></script>
-<script src="lore.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="i18n.js?v=15"></script>
+<script src="i18n-en.js?v=15"></script>
+<script src="parser.js?v=15"></script>
+<script src="lore.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

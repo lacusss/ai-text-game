@@ -2,7 +2,7 @@
  * 页面文件先联网取最新的，取不到再用缓存；图标优先用缓存。
  * 只处理本网站自己的文件，发给 AI 服务商的请求一律不经过这里。 */
 const CACHE_PREFIX = `ai-text-game:${self.registration.scope}:`;
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const scope = new URL(self.registration.scope);
 const scopedUrl = (path) => new URL(path, scope).href;
 const indexUrl = scopedUrl('index.html');

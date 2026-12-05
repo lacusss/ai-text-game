@@ -464,3 +464,8 @@ body[data-theme="light"] { color-scheme: light; }
   .action-form { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .hero { padding-top: max(70px, calc(env(safe-area-inset-top) + 40px)); }
 }
+
+/* 首页右上角：主题 + 语言 */
+.top-right { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; align-items: center; }
+.theme-select { width: auto; padding: 5px 10px; font-size: 13px; border-radius: 10px; background: transparent; cursor: pointer; }
+.theme-select option { background: var(--card); color: var(--text); }

@@ -1130,22 +1130,47 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
   });
 
   /* 阅读设置 */
+  // 主题：auto = 跟随系统（手机/电脑是深色模式就用深色，浅色模式就用浅色）
+  const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+  const THEME_COLOR = { dark: '#12131a', light: '#f6f3ec', sepia: '#2b2418' };
+  function currentTheme() {
+    const r = settings.read || {};
+    // 以前没手动选过主题的，一律当作「跟随系统」
+    return r.themeChosen ? (r.theme || 'auto') : 'auto';
+  }
   function applyRead() {
-    const r = Object.assign({ size: 17, lh: 1.95, theme: 'dark' }, settings.read);
+    const r = Object.assign({ size: 17, lh: 1.95 }, settings.read);
     document.documentElement.style.setProperty('--story-size', r.size + 'px');
     document.documentElement.style.setProperty('--story-lh', r.lh);
-    document.body.dataset.theme = r.theme;
+    const choice = currentTheme();
+    const theme = choice === 'auto' ? (systemDark.matches ? 'dark' : 'light') : choice;
+    document.body.dataset.theme = theme;
+    // 手机顶部状态栏的颜色也跟着变
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', THEME_COLOR[theme] || THEME_COLOR.dark);
     $('#fsRange').value = r.size; $('#fsVal').textContent = r.size;
     $('#lhRange').value = r.lh; $('#lhVal').textContent = (+r.lh).toFixed(1);
-    document.querySelectorAll('#themeBtns [data-theme]').forEach(b => b.classList.toggle('on', b.dataset.theme === r.theme));
+    document.querySelectorAll('[data-theme]').forEach(b => { if (b.tagName === 'BUTTON') b.classList.toggle('on', b.dataset.theme === choice); });
+    $('#homeTheme').value = choice;
   }
+  function setTheme(t) {
+    settings.read = Object.assign({}, settings.read, { theme: t, themeChosen: true });
+    applyRead(); saveSettings();
+  }
+  // 系统在深色、浅色之间切换时，「跟随系统」马上跟着变
+  systemDark.addEventListener('change', () => { if (currentTheme() === 'auto') applyRead(); });
+  // 保险：从别的 App 切回来、或窗口重新获得焦点时，再检查一次系统主题
+  const recheckTheme = () => { if (currentTheme() === 'auto') applyRead(); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) recheckTheme(); });
+  window.addEventListener('focus', recheckTheme);
   $('#btnRead').addEventListener('click', () => toggleMenu('readMenu'));
   $('#fsRange').addEventListener('input', e => { settings.read = Object.assign({}, settings.read, { size: +e.target.value }); applyRead(); saveSettings(); });
   $('#lhRange').addEventListener('input', e => { settings.read = Object.assign({}, settings.read, { lh: +e.target.value }); applyRead(); saveSettings(); });
   $('#themeBtns').addEventListener('click', e => {
     const b = e.target.closest('[data-theme]'); if (!b) return;
-    settings.read = Object.assign({}, settings.read, { theme: b.dataset.theme }); applyRead(); saveSettings();
+    setTheme(b.dataset.theme);
   });
+  $('#homeTheme').addEventListener('change', e => setTheme(e.target.value));
 
   /* 规则书面板 */
   function renderRuleSummary() {
