@@ -469,3 +469,20 @@ body[data-theme="light"] { color-scheme: light; }
 .top-right { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; align-items: center; }
 .theme-select { width: auto; padding: 5px 10px; font-size: 13px; border-radius: 10px; background: transparent; cursor: pointer; }
 .theme-select option { background: var(--card); color: var(--text); }
+
+/* ===== 手机适配（只在窄屏生效，电脑端不变） ===== */
+@media (max-width: 860px) {
+  /* 主题、语言按钮不再贴在右上角（iPhone 装成 App 后那里是状态栏、点不到），挪到中间 */
+  .top-right { position: static; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+  .install-btn { margin-top: 12px; }
+  .hero { padding-top: max(48px, calc(env(safe-area-inset-top) + 28px)); }
+  .hero-actions { padding: 0 8px; }
+  /* 侧滑面板底部避开 iPhone 的横条 */
+  .panel { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+}
+/* 提示条避开底部横条；横屏时左右避开刘海 */
+.toast { bottom: max(28px, calc(env(safe-area-inset-bottom) + 16px)); }
+@supports (padding: env(safe-area-inset-left)) {
+  .gamebar { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .foot { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+}
