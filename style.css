@@ -491,3 +491,8 @@ body[data-theme="light"] { color-scheme: light; }
   .gamebar { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
   .foot { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
 }
+
+/* 语音输入按钮 */
+.mic-btn { min-width: 46px !important; padding: 8px 10px; font-size: 18px; }
+.mic-btn.on { border-color: var(--bad); color: var(--bad); background: rgba(224, 122, 122, .12); animation: micPulse 1.2s ease-in-out infinite; }
+@keyframes micPulse { 50% { box-shadow: 0 0 0 6px rgba(224, 122, 122, .18); } }

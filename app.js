@@ -1043,6 +1043,7 @@ Keep the truth of the case consistent (decide it yourself first and do not chang
 
   $('#actionForm').addEventListener('submit', e => {
     e.preventDefault();
+    stopMic();
     const v = $('#actionInput').value.trim();
     if (!v || busy) return;
     // 暂停中：直接和 AI 聊；以 // 开头：临时跳出游戏问一句
@@ -1936,6 +1937,70 @@ C. Refuse and report to the steward`,
     renderAll('keep');
     toast('已同步另一个标签页里的最新进度');
   });
+
+  /* ---------- 语音输入（浏览器自带的语音识别，免费，不用 API） ---------- */
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null;          // 正在进行的识别
+  let micBase = '';        // 开始说话前输入框里已有的文字
+  let micFinal = '';       // 这次已经确定下来的文字
+  function setMicUi(on) {
+    const b = $('#btnMic');
+    b.classList.toggle('on', on);
+    b.textContent = on ? '⏹' : '🎤';
+    b.title = T(on ? '正在听……点一下停止' : '语音输入：点一下开始说话，再点一下停止');
+  }
+  function stopMic() {
+    if (rec) { try { rec.stop(); } catch (e) { /* ignore */ } }
+  }
+  function startMic() {
+    if (!SpeechRec || rec) return;
+    const r = new SpeechRec();
+    r.lang = I18N.lang() === 'en' ? 'en-US' : 'zh-CN';
+    r.continuous = true;      // 说完一句不自动停，直到玩家点停止
+    r.interimResults = true;  // 边说边显示
+    const inp = $('#actionInput');
+    micBase = inp.value && !/\s$/.test(inp.value) ? inp.value + (I18N.lang() === 'en' ? ' ' : '') : inp.value;
+    micFinal = '';
+    r.onresult = e => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const txt = e.results[i][0].transcript;
+        if (e.results[i].isFinal) micFinal += txt; else interim += txt;
+      }
+      inp.value = micBase + micFinal + interim;
+      inp.scrollTop = inp.scrollHeight;
+    };
+    r.onerror = e => {
+      const msg = {
+        'not-allowed': '没有麦克风权限。请在浏览器地址栏左边的设置里允许使用麦克风。',
+        'service-not-allowed': '这个浏览器现在不允许语音识别。可以改用手机键盘自带的语音输入。',
+        'no-speech': '没有听到声音，请再试一次。',
+        'audio-capture': '找不到麦克风。',
+        'network': '语音识别需要联网，请检查网络。',
+      }[e.error];
+      if (msg) toast(msg);
+    };
+    r.onend = () => {
+      rec = null;
+      setMicUi(false);
+      const inp2 = $('#actionInput');
+      inp2.value = (micBase + micFinal).replace(/\s+$/, '') || inp2.value;
+      inp2.focus();
+    };
+    try {
+      r.start();
+      rec = r;
+      setMicUi(true);
+    } catch (e) {
+      toast('语音识别启动失败，请再试一次。');
+    }
+  }
+  if (SpeechRec) {
+    $('#btnMic').classList.remove('hidden');
+    $('#btnMic').addEventListener('click', () => (rec ? stopMic() : startMic()));
+  }
+  // 离开游戏界面时停止录音
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', stopMic));
 
   /* ---------- 启动 ---------- */
   /* ---------- 安装成「软件」（PWA） ---------- */
