@@ -20,6 +20,7 @@ I18N.add({
   '⏸ 游戏已暂停：现在是你和 AI 直接对话，不受游戏规则限制，也不会写进剧情。': '⏸ Game paused: you are talking to the AI directly. Game rules do not apply and nothing here goes into the story.',
   '回到游戏': 'Back to the game',
   '附带本局资料': 'Include game info',
+  '新版本已下载好，下次打开时生效': 'A new version has been downloaded and will be used next time you open the app',
   '语音输入：点一下开始说话，再点一下停止': 'Voice input: tap to start talking, tap again to stop',
   '正在听……点一下停止': 'Listening... tap to stop',
   '没有麦克风权限。请在浏览器地址栏左边的设置里允许使用麦克风。': 'No microphone permission. Allow the microphone in the site settings next to the address bar.',

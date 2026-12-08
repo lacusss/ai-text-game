@@ -33,7 +33,7 @@ Free, open source, no sign-up, no server. Everything runs in your browser.
   - retry on errors
 - **Saves**: multiple saves in your browser; export / import save files; export the story as text.
 - **Comfort**: token usage and estimated cost; font size, line spacing, dark / sepia / light themes; works on phones; English / Chinese interface.
-- **Install it like an app**: add it to your phone home screen or install it on your computer; it opens full screen from its own icon and works offline (talking to the AI needs internet).
+- **Install it like an app**: add it to your phone home screen or install it on your computer; it opens full screen from its own icon and works offline (talking to the AI needs internet). After the first visit it opens instantly from the copy on your device, even where GitHub is slow or blocked; updates download in the background.
 
 ### Privacy
 
@@ -82,7 +82,7 @@ AI 文游是一个专门为文字冒险、跑团、角色扮演设计的游戏�
   - 出错后重试
 - **存档**：多个存档保存在浏览器里；存档可以导出、导入；故事可以导出成文本。
 - **阅读体验**：显示用了多少 tokens、估算花费；字号、行距、深色 / 护眼 / 浅色主题；手机也能用；中英文界面。
-- **像 App 一样安装**：可以添加到手机主屏幕，或安装到电脑上，从自己的图标打开、全屏显示，没网也能打开（和 AI 对话需要联网）。
+- **像 App 一样安装**：可以添加到手机主屏幕，或安装到电脑上，从自己的图标打开、全屏显示，没网也能打开（和 AI 对话需要联网）。第一次打开后，以后直接用手机里存的版本秒开，访问不了 GitHub 也没关系；新版本会在后台自动下载。
 
 ### 隐私
 

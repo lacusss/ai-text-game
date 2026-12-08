@@ -2007,6 +2007,10 @@ C. Refuse and report to the steward`,
   // 离线缓存：没网时也能打开网站（AI 对话仍需联网）
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('./sw.js').catch(() => { /* 没有也能正常使用 */ });
+    // 后台下载好新版时提示一下（下次打开生效）
+    navigator.serviceWorker.addEventListener('message', e => {
+      if (e.data && e.data.type === 'update-ready') toast('新版本已下载好，下次打开时生效');
+    });
   }
   const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
